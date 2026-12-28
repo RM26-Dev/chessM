@@ -304,7 +304,7 @@ body.no-last .sq.last::after { opacity: 0; }
 .tm::after { content: ""; position: absolute; right: 8px; bottom: 4px; width: calc(var(--t) * 46%); height: 3px; border-radius: 2px; background: var(--acc); }
 .mhead { display: grid; grid-template-columns: 1fr 1fr; padding: 9px 8px 9px 46px; border-bottom: 1px solid var(--hair); }
 .mhead span { padding: 0 8px; min-width: 0; line-height: 1.25; } .mhead b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mhead small { font-size: 13px; color: var(--txt-2); font-variant-numeric: tabular-nums; }
-.glyph { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; flex: none; font: 800 11px/1 var(--ui); }
+.glyph { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; flex: none; font: 800 12px/1 var(--ui); }
 .glyph .ic { width: 70%; height: 70%; }
 .tone-good { background: var(--good); } .tone-mid { background: var(--mid); } .tone-bad { background: var(--bad); }
 .nav { display: flex; border-top: 1px solid var(--hair); }
