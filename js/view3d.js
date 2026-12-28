@@ -233,6 +233,7 @@ export class View3D {
   pick(e, menFirst = true) {
     const v = this.aim(e);
     if (menFirst) {
+      this.scene.updateMatrixWorld();
       const hit = this.ray.intersectObjects(this.men.children, true)[0]; let g = hit?.object; while (g && !g.userData.sq) g = g.parent;
       if (g) { const s = g.userData.sq, b = this.b, under = this.square(v); if (b.selected && under && b.dests.has(under) && !b.dests.has(s)) return under; return s; }
     }

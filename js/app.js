@@ -155,7 +155,7 @@ const rtxt = p => (placed(p) ? String(shown(p)) : 'à venir');
 board.scene = true;
 board.onClock = () => pressClock();
 board.on3d = () => board.v3.setClock(sceneClock());
-board.onHeld = sq => toast(`Pièce touchée, pièce jouée : tu dois jouer celle en ${sq}.`);
+board.onHeld = sq => { G.slips = (G.slips || 0) + 1; toast(`Pièce touchée, pièce jouée : tu dois jouer celle en ${sq}.`); };
 board.onIllegal = (a, b) => toast(whyNot(G.retry ? G.retry.base : G.chess.fen(), a, b), 3200);
 
 // ---------- Accueil ----------
@@ -186,7 +186,7 @@ function renderHome() {
     ['survival', 'heart', 'Survie', `De plus en plus durs, 3 vies. Record : ${d.best.survival || 0}`],
     ['chrono', 'timer', 'Contre-la-montre', `Un maximum en 3 minutes. Record : ${d.best.chrono || 0}`]
   ].map(([m, i, t, s]) => `<button class="pzmode" data-act="pz" data-mode="${m}"><span class="pzi">${ic(i)}</span><span class="pzt"><b>${t}</b><small>${s}</small></span>${ic('chevron-right', 'go')}</button>`).join('');
-  $('#stats').innerHTML = `<span class="w">${plural(d.w, 'victoire')}</span>, <span class="d">${plural(d.d, 'nulle')}</span>, <span class="l">${plural(d.l, 'défaite')}</span>`;
+  $('#stats').innerHTML = `<span class="w">${plural(d.w, 'victoire')}</span>, <span class="d">${plural(d.d, 'nulle')}</span>, <span class="l">${plural(d.l, 'défaite')}</span> en parties classées`;
   document.querySelectorAll('[data-fill="tc"]').forEach(el => { el.innerHTML = TCS.map(t => `<button class="chip-btn ${d.tc === t.id ? 'on' : ''}" data-act="tc" data-v="${t.id}" aria-pressed="${d.tc === t.id}"><b>${t.label}</b><small>${t.sub}</small></button>`).join(''); });
   document.querySelectorAll('[data-fill="color"]').forEach(el => { el.innerHTML = COLORS.map(c => `<button class="chip-btn ${d.color === c.id ? 'on' : ''}" data-act="color" data-v="${c.id}" aria-pressed="${d.color === c.id}">${c.label}</button>`).join(''); });
   learn.home(); renderModes(); renderResume();
@@ -210,6 +210,7 @@ const MODES = [
 ];
 function renderModes() {
   const P = store.d.prefs;
+  $('#modeNote').textContent = MODES.filter(([k]) => P[k]).map(([, , t, s]) => `${t} : ${s[0].toLowerCase()}${s.slice(1)}`).join(' ') || 'Choisis une aide ou un défi, ou aucun des trois.';
   $('#modeRow').innerHTML = MODES.map(([k, i, t, s]) => `<button class="mode ${P[k] ? 'on' : ''}" data-act="mode" data-v="${k}" aria-pressed="${!!P[k]}">${ic(i)}<span><b>${t}</b><small>${s}</small></span></button>`).join('');
 }
 // ---------- Partie en cours, gardée si la page se ferme ----------
@@ -217,7 +218,7 @@ function saveGame() {
   if (!G || G.mode !== 'bot' || G.over) return;
   const n = G.chess.history().length;
   if (G.clockRunning && G.tc.base) { const now = performance.now(); G.clock[clockSide()] -= now - G.lastTick; G.lastTick = now; }
-  store.d.saved = n ? { moves: hist().map(m => m.lan), bot: BOTS.indexOf(G.bot), my: G.myColor, tc: G.tcId, clock: { ...G.clock }, coached: G.coached, irl: G.irl, pending: G.pending } : null;
+  store.d.saved = n ? { moves: hist().map(m => m.lan), bot: BOTS.indexOf(G.bot), my: G.myColor, tc: G.tcId, clock: { ...G.clock }, coached: G.coached, irl: G.irl, pending: G.pending, sheet: G.sheet } : null;
   store.save();
 }
 function dropSaved() { if (store.d.saved) { store.d.saved = null; store.save(); } }
@@ -251,7 +252,9 @@ function setLevel(v) {
   Object.assign(d, { bot: s.bot, tc: s.tc, tab: s.tab, welcomed: true }); d.prefs.coach = s.coach;
   if (!d.ratings.puzzle.n) d.ratings.puzzle = newRating({ zero: 450, bases: 650, joueur: 1100 }[v]);
   store.save(); renderHome();
-  if (v === 'zero') learn.start();
+  if (v === 'zero') modal(`<h2>Le but du jeu</h2><p>Piéger le roi adverse : l'attaquer sans qu'il puisse s'échapper. C'est l'échec et mat.</p>
+    <ol class="path"><li><b>Les pièces</b>, une par une, avec des mini-défis</li><li><b>Les règles</b> : échec, mat et coups spéciaux</li><li><b>Ta première partie</b> contre Pousse, avec le coach</li></ol>
+    <button class="btn primary wide" data-act="startSchool">Commencer par la tour</button>`);
 }
 function resumeGame() {
   const s = store.d.saved, bot = s && BOTS[s.bot]; if (!bot) return;
@@ -288,7 +291,7 @@ function newGame(o) {
   if (G.coached) G.rated = false;
   if (o.resume) {
     for (const u of o.resume.moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; } }
-    Object.assign(G.clock, o.resume.clock); G.viewPly = c.history().length; G.clockRunning = !!tc.base; G.lastTick = performance.now(); G.pending = !!o.resume.pending;
+    Object.assign(G.clock, o.resume.clock); G.viewPly = c.history().length; G.clockRunning = !!tc.base; G.lastTick = performance.now(); G.pending = !!o.resume.pending; G.sheet = o.resume.sheet;
   } else dropSaved();
   board.setMarks([]); board.setOrientation(G.myColor);
   board.setPosition(G.startFen, {});
@@ -441,7 +444,7 @@ function endGame(result, reason) {
   }
   if (result !== 'none' && G.chess.history().length > 1) {
     const H = store.d.history ||= [];
-    H.unshift({ t: Date.now(), opp: G.opp.name, my: G.myColor, res: result, why: reason, moves: hist().map(m => m.lan).join(' ') });
+    H.unshift({ t: Date.now(), opp: G.opp.name, my: G.myColor, res: result, why: reason + (G.coached ? ', avec le coach' : ''), moves: hist().map(m => m.lan).join(' ') });
     H.length = Math.min(H.length, 30); store.save();
   }
   const won = result === G.myColor;
@@ -463,7 +466,7 @@ function showEndModal() {
   }
   if (G.eloDelta != null && !placed(store.d.ratings[G.cat])) { const k = PLACEMENT - store.d.ratings[G.cat].n; elo = `<p class="small">Encore ${plural(k, 'partie')} pour connaître ton classement.</p>`; }
   const canRematch = G.mode === 'bot' || (G.mode === 'online' && G.connected);
-  modal(`<div class="end-icon">${icon}</div><h2>${title}</h2><p class="muted">${esc(G.reason[0].toUpperCase() + G.reason.slice(1))}</p>${elo}
+  modal(`<div class="end-icon">${icon}</div><h2>${title}</h2><p class="muted">${esc(G.reason[0].toUpperCase() + G.reason.slice(1))}</p>${elo}${clubReport()}
     <div class="btn-col">
       <button class="btn primary" data-act="review">Comprendre ma partie</button>
       ${canRematch ? `<button class="btn" data-act="rematch">${ic('refresh-cw')} Revanche</button>` : ''}
@@ -514,7 +517,7 @@ function render(o = {}) {
 function renderEvalBar() {
   const A = G.analysis, ev = A?.evals[G.viewPly];
   const bar = $('#evalBar');
-  const show = !!(A && G.over);
+  const show = !!(A && G.over && store.d.prefs.expert);
   bar.classList.toggle('hidden', !show);
   $('.board-row').classList.toggle('with-eval', show);
   if (!show) return;
@@ -562,7 +565,7 @@ function renderBars() {
     $(id).innerHTML = `${!me && G.mode === 'bot' && BOTS.includes(G.bot) ? medal(BOTS.indexOf(G.bot)) : `<span class="avatar">${esc(info.name[0]?.toUpperCase() || '?')}</span>`}
       <div class="pmeta"><div class="pname">${esc(info.name)}${info.elo != null ? ` <span class="pelo">(${info.elo})</span>` : ''}${think}</div>
       <div class="capt">${capturedHtml(col, cnt)}</div></div>
-      ${press ? `<button class="btn primary press" data-act="press">${G.tc.base ? 'Appuie sur la pendule' : 'Coup terminé'}</button>` : ''}${G.tc.base ? `<div class="clock ${active ? 'on' : ''}" data-c="${col}">${fmtClock(G.clock[col])}</div>` : ''}`;
+      ${press ? `<button class="btn primary press" data-act="press">${G.tc.base ? '<span class="long">Appuie sur la pendule</span><span class="short">Pendule</span>' : 'Coup terminé'}</button>` : ''}${G.tc.base ? `<div class="clock ${active ? 'on' : ''}" data-c="${col}">${fmtClock(G.clock[col])}</div>` : ''}`;
   }
 }
 function renderClocks() {
@@ -602,6 +605,12 @@ function renderMoves() {
   } else if (G.viewPly === h.length) el.scrollTop = el.scrollHeight;
 }
 
+function clubReport() {
+  if (!G.irl) return '';
+  const n = hist().filter(m => m.color === G.myColor).length, ok = Object.values(G.sheet || {}).filter(x => x === 'ok').length;
+  if (!n) return '';
+  return `<p class="small"><b>Comme en club :</b> ${ok} coup${ok > 1 ? 's' : ''} bien noté${ok > 1 ? 's' : ''} sur ${n}, ${G.slips ? `${plural(G.slips, 'oubli')} de la règle « pièce touchée »` : 'règle « pièce touchée » respectée'}.</p>`;
+}
 // Feuille de partie : en club, on écrit soi-même ses coups
 const bare = s => frSan(s).replace(/[+#x=\s]/g, '').replace(/0/g, 'O').toLowerCase();
 function renderSheet() {
@@ -613,8 +622,10 @@ $('#noteForm').addEventListener('submit', e => {
   e.preventDefault(); if (!G) return;
   const i = +e.target.dataset.i, m = hist()[i], v = $('#noteIn').value.trim(); if (!m || !v) return;
   const ok = v.replace(/[+#x=\s]/g, '').replace(/0/g, 'O').toLowerCase() === bare(m.san);
-  (G.sheet ||= {})[i] = true; e.target.dataset.i = -1; play(ok ? 'success' : 'error');
-  toast(ok ? 'Bien noté.' : `On écrit ${frSan(m.san)}.`); renderMoves();
+  play(ok ? 'success' : 'error');
+  if (!ok && G.tryNote !== i) { G.tryNote = i; toast('Pas tout à fait. La lettre de la pièce (rien pour un pion), puis la case d\'arrivée. Encore un essai.', 4200); $('#noteIn').select(); return; }
+  (G.sheet ||= {})[i] = ok ? 'ok' : 'ko'; e.target.dataset.i = -1;
+  toast(ok ? 'Bien noté.' : `On écrit ${frSan(m.san)}.`); renderMoves(); saveGame();
 });
 
 function renderActions() {
@@ -684,6 +695,7 @@ function bilanHtml() {
   if (!A.done) return '<div class="bilan"><h2>Ta partie</h2><p>Chaque coup est rejoué par le moteur. Le bilan arrive juste après.</p></div>';
   const s = A.summary ||= summary(A, h, G.myColor, G.result), word = WORLDS[store.d.prefs.world].moment;
   return `<div class="bilan"><h2>${s.title}</h2><p>${s.text}</p></div>
+    ${s.moments.length ? `<button class="btn primary wide" data-act="goto" data-ply="${s.moments[0].i + 1}">Voir le premier moment</button>` : ''}
     ${s.moments.length ? `<div><h3 style="margin-top:0">${s.moments.length > 1 ? `Les ${s.moments.length} moments qui ont compté` : 'Le moment qui a compté'}</h3>
       <div class="moments">${s.moments.map((k, i) => `<button class="moment" data-act="goto" data-ply="${k.i + 1}">${glyph(LEVELS[k.x.level])}
         <span><b>${word} ${i + 1}, coup ${Math.floor(k.i / 2) + 1}</b><small>${esc(named(k.x.why, k.me))}</small></span>${ic('chevron-right')}</button>`).join('')}</div></div>` : ''}
@@ -720,7 +732,9 @@ function expertHtml() {
 
 async function makePostcard() {
   const h = hist(), s = G.analysis.summary, won = G.result === G.myColor, last = h[h.length - 1];
-  const top = last.san.endsWith('#') ? h.length - 1 : G.analysis.cls.reduce((b, c, i) => (h[i].color === G.myColor && levelOf(c.cls) === 'strong' ? i : b), s.moments[0]?.i ?? h.length - 1);
+  // Le plus beau coup du joueur, jamais une erreur
+  const rank = (m, i) => { const l = levelOf(G.analysis.cls[i].cls); return m.color !== G.myColor || !['strong', 'good'].includes(l) ? -1 : (l === 'strong' ? 6 : 0) + (m.captured ? 2 : 0) + (m.san.includes('+') ? 1 : 0) + i / 1000; };
+  const top = last.san.endsWith('#') && won ? h.length - 1 : h.reduce((b, m, i) => (rank(m, i) > rank(h[b], b) ? i : b), 0);
   const m = h[top], x = coachAt(top + 1), who = m.color === G.myColor;
   toast('Création de la carte…');
   try {
@@ -1013,7 +1027,8 @@ const ACT = {
     modal(`<h2>Une partie t'attend</h2><p>Ta partie contre ${BOTS[s.bot].name} n'est pas finie.</p><div class="btn-col"><button class="btn primary" data-act="resume">La reprendre</button><button class="btn" data-act="startNew">En commencer une nouvelle</button></div>`);
   },
   startNew: () => startBot(Math.min(BOTS.length - 1, store.d.bot ?? 2)),
-  level: b => setLevel(b.dataset.v), past: b => openPast(+b.dataset.i), allGames: () => { store.d.allGames = true; renderHistory(); },
+  level: b => setLevel(b.dataset.v), startSchool: () => { closeModal(); learn.start(); },
+  firstGame: () => { const P = store.d.prefs; P.coach = true; P.irl = false; store.d.bot = 0; store.d.tc = '0'; store.save(); learn.close(); ACT.start(); }, past: b => openPast(+b.dataset.i), allGames: () => { store.d.allGames = true; renderHistory(); },
   rule: b => learn.rule(b.dataset.k, +(b.dataset.j || 0)), quiz: b => learn.quiz(+b.dataset.v),
   toggleSound: () => { store.d.sound = sound.enabled = !store.d.sound; store.save(); renderHome(); },
   tc: b => { store.d.tc = b.dataset.v; store.save(); renderHome(); },
@@ -1021,7 +1036,7 @@ const ACT = {
   world: b => { store.d.prefs.world = b.dataset.v; store.save(); applyTheme(); renderHome(); if ($('#modalBox .settings-modal') && !$('#modal').classList.contains('hidden')) openSettings(); if (G) render(); },
   pieces: b => { store.d.prefs.pieces = b.dataset.v; store.save(); applyTheme(); openSettings(); },
   expert: () => { store.d.prefs.expert = !store.d.prefs.expert; store.save(); if (G) render(); },
-  mode: b => { const P = store.d.prefs, k = b.dataset.v; P[k] = !P[k]; if (P[k] && k === 'coach') P.irl = false; if (P[k] && k === 'irl') { P.coach = false; if (store.d.tc === '0') { store.d.tc = '10+0'; toast('Temps réglé sur 10 minutes chacun.'); } } store.save(); renderHome(); },
+  mode: b => { const P = store.d.prefs, k = b.dataset.v; P[k] = !P[k]; if (P[k] && k === 'coach') P.irl = false; if (P[k] && k === 'irl') { P.coach = false; P.v3d = true; if (store.d.tc === '0') { store.d.tc = '10+0'; toast('Temps réglé sur 10 minutes chacun.'); } } store.save(); renderHome(); },
   v3d: () => { store.d.prefs.v3d = !store.d.prefs.v3d; store.save(); apply3d(); },
   press: pressClock, resume: resumeGame, forget: () => { dropSaved(); renderHome(); },
   rethink: () => { closeModal(); G.risky = null; render(); },

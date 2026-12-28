@@ -91,10 +91,21 @@ function merits(m, me, ply) {
   if (/[kq]/.test(m.flags)) return 'Le roi est à l\'abri derrière ses pions et la tour entre en jeu.';
   if (check) return `${king} est attaqué : il faut répondre tout de suite.`;
   if (wasAttacked(m)) return `${cap(mine(m.piece, me))} était en danger : la voilà en sécurité.`.replace(/(cavalier|fou) était en danger : la voilà/, '$1 était en danger : le voilà');
+  const aim = menace(m, me); if (aim) return aim;
   if (ply < 20 && 'nb'.includes(m.piece) && m.from[1] === (m.color === 'w' ? '1' : '8')) return 'Une pièce de plus entre en jeu. Au début, c\'est la priorité.';
   if (ply < 12 && m.piece === 'p' && /^[cdef][45]$/.test(m.to)) return 'Un pion au centre donne de l\'espace aux autres pièces.';
   return null;
 }
+
+// Ce que le coup menace de faire ensuite
+function menace(m, me) {
+  const foe = other(m.color), next = withTurn(m.after, m.color); let c; try { c = new Chess(next); } catch { return null; }
+  const mate = c.moves({ verbose: true }).find(x => x.san.endsWith('#'));
+  if (mate) return `Menace échec et mat au prochain coup, avec ${mine(mate.piece, me)} en ${mate.to}.`;
+  const old = exposed(m.before, foe).map(x => x.sq), x = exposed(m.after, foe).find(t => t.gain >= 2 && !old.includes(t.sq));
+  return x ? `Ce coup attaque ${pron(x.type)} ${N[x.type].n} en ${x.sq}. Si personne ne réagit, ${fem(x.type, 'il est perdu', 'elle est perdue')}.` : null;
+}
+export const reason = (m, ply) => merits(m, true, ply) || 'C\'est le coup qui garde les meilleures chances.';
 
 // Pièce perdue dans la suite calculée par le moteur, si le bilan des échanges est négatif
 function lostSoon(m, pv = []) {
@@ -158,8 +169,9 @@ export function explain({ m, ply, cls, evB, evA, me, took }) {
     out.why = `En quelques coups, ${me ? 'l\'adversaire gagne' : 'tu gagnes'} ${mine(lostSoon(m, evA.pv), me)}.`;
   } else {
     out.cause = 'quiet';
-    const pov = wp => Math.round(m.color === 'w' ? wp : 100 - wp);
-    out.why = `${level === 'small' ? 'Rien de grave, mais' : 'Ce coup rend la main :'} ${me ? 'tes' : 'ses'} chances de gagner baissent, de ${pov(evB.wp)} % à ${pov(evA.wp)} %.`;
+    const r = reply && merits(reply, !me, ply + 1);
+    out.why = `${level === 'small' ? 'Rien de grave, mais ce coup' : 'Ce coup'} laisse une bonne réponse à ${me ? 'l\'adversaire' : 'toi'}${reply ? ` : ${sayMove(reply, !me).replace(/^./, x => x.toLowerCase())}. ${r || ''}` : '.'}`.replace('réponse à toi', 'réponse pour toi').trim();
+    if (reply) out.threat = { from: reply.from, to: reply.to };
   }
 
   if (best && best.lan !== m.lan) {

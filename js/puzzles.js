@@ -206,7 +206,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     else if (Z.tip) status = `<b class="ok">Indice :</b> ${Z.tip}`;
     else if (Z.failed) status = '<b class="ko">Ce n\'est pas le bon coup. Réessaie !</b>';
     else if (Z.busy && Z.step === 0) status = '<span class="muted">Regarde le coup de l\'adversaire…</span>';
-    else status = `<span class="turn ${Z.color}"></span> Trouve le meilleur coup pour les <b>${side}</b>${mate ? `, <b>mat en ${mate[1]}</b>` : ''}`;
+    else status = `<span class="turn ${Z.color}"></span> Trouve le meilleur coup pour les <b>${side}</b>${mate ? `, <b>échec et mat en ${mate[1]} coup${mate[1] > 1 ? 's' : ''}</b>` : ''}`;
     $('#pzStatus').innerHTML = status;
 
     let stats = '';
@@ -220,7 +220,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     const themes = Z.pz[4].split(' ').map(t => THEMES[t]).filter(Boolean);
     const daily = P.mode === 'daily' ? store.d.daily.done[dayKey()] : null;
     $('#pzPanel').innerHTML = `
-      <div class="pz-info"><span>Difficulté</span><b>${P.mode === 'survival' || P.mode === 'chrono' ? 'Progressive' : Z.pz[3]}</b></div>
+      <div class="pz-info"><span>Difficulté</span><b>${P.mode === 'survival' || P.mode === 'chrono' ? 'Progressive' : ['Très facile', 'Facile', 'Moyenne', 'Difficile', 'Très difficile'][[750, 1050, 1400, 1800].filter(x => Z.pz[3] >= x).length]}</b></div>
       ${Z.done ? `<div class="pz-themes">${themes.map(t => `<span>${t}</span>`).join('')}</div>` : '<p class="muted small">Les thèmes du problème s\'affichent une fois terminé.</p>'}
       ${P.mode === 'daily' ? `<p class="muted small">${daily ? 'Problème du jour déjà joué. Le suivant arrive demain.' : 'Un nouveau problème chaque jour, le même pour tout le monde. Réussis-le pour garder ta série.'}</p>` : ''}
       ${P.mode === 'survival' ? '<p class="muted small">Les problèmes deviennent de plus en plus durs. 3 erreurs et c\'est fini !</p>' : ''}

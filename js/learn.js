@@ -2,7 +2,7 @@
 import { Chess } from '../lib/chess.js';
 import { Board } from './board.js?v=10';
 import { evalPosition, classifyMove } from './analysis.js?v=10';
-import { explain, sayMove, whyNot } from './coach.js?v=10';
+import { explain, sayMove, whyNot, reason } from './coach.js?v=10';
 import { play } from './sound.js?v=10';
 import { confetti } from './fx.js?v=10';
 import { ic, pieceImg } from './ui.js?v=10';
@@ -131,7 +131,7 @@ export function createLearn({ $, store, engine, showScreen, engineError, refresh
     if (!S.done) board.setPosition(L.fen, { check: c.inCheck() ? c.findPiece({ type: 'k', color: 'w' })[0] : null });
     board.setInteractive(S.done ? null : 'w', s => c.moves({ square: s, verbose: true }));
     $('#learnTop').innerHTML = `<b>${R.name}</b><span>${S.j + 1} sur ${n}</span>`;
-    if (S.done) panel('Bien joué', L.win, '', S.j + 1 < n ? go(S.k, S.j + 1, R.levels[S.j + 1].name) : S.k === 'win' ? go('special', 0, 'Coups spéciaux') : go('setup', 0, 'Installer le plateau'));
+    if (S.done) panel('Bien joué', L.win, '', S.j + 1 < n ? go(S.k, S.j + 1, R.levels[S.j + 1].name) : S.k === 'win' ? go('special', 0, 'Coups spéciaux') : '<button class="btn primary" data-act="firstGame">Jouer contre Pousse</button>' + go('setup', 0, 'Installer un vrai plateau', false));
     else panel(L.name, text || L.say, `<p class="goal"><b>${L.goal}</b></p>`);
   }
   function stepRule(mv) {
@@ -307,7 +307,7 @@ export function createLearn({ $, store, engine, showScreen, engineError, refresh
     const n = S?.n; if (!n) return;
     const m = new Chess(n.fen).move({ from: n.evB.best.slice(0, 2), to: n.evB.best.slice(2, 4), promotion: n.evB.best[4] });
     n.box = 0; n.due = dayNo() + 1; store.save();
-    S.state = 'show'; board.setPosition(n.fen, {}); board.setArrows([{ from: m.from, to: m.to, color: 'var(--best)' }]); drawNote(sayMove(m, true) + '.');
+    S.state = 'show'; board.setPosition(n.fen, {}); board.setArrows([{ from: m.from, to: m.to, color: 'var(--best)' }]); drawNote(`${sayMove(m, true)}. ${reason(m, n.ply)}`);
   }
 
   return { board, home, get real() { return real; }, turnBoard, turnOk, view: () => { real = !real; refresh3d(); document.querySelector('[data-act=lessonView]').textContent = real ? 'Plateau à plat' : 'Plateau en 3D'; }, close: () => { S = null; board.onTap = null; }, rule: openRule, quiz: answer, start: () => openLesson(0), get active() { return !!S; }, get state() { return S; }, notes: openNotes, noteShow: show,
