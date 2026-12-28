@@ -119,6 +119,7 @@ function lostSoon(m, pv = []) {
   return net <= -2 && top && V[top] >= 3 ? top : null;
 }
 
+const mateNow = (fen, c) => { try { return new Chess(withTurn(fen, c)).moves().some(s => s.endsWith('#')); } catch { return false; } };
 // Explication d'un coup : { level, what, why, better, betterWhy, cause, threat, danger }
 // took : prise réellement subie au coup suivant, quand une pièce a été donnée
 export function explain({ m, ply, cls, evB, evA, me, took }) {
@@ -132,19 +133,20 @@ export function explain({ m, ply, cls, evB, evA, me, took }) {
 
   if (!wrong) {
     const after = m.color === 'w' ? evA.wp : 100 - evA.wp;
-    if (after < 8 && exchange(m.before, m) <= 0) { out.why = 'La partie est déjà presque perdue : ce coup n\'y change plus grand-chose.'; return out; }
-    out.why = merits(m, me, ply) || (cls === 'great' ? 'C\'était le seul coup vraiment bon dans cette position.' : cls === 'brilliant' ? 'Un sacrifice qui rapporte plus qu\'il ne coûte.' : 'Un coup sûr, qui ne change pas l\'équilibre de la partie.');
+    if (after < 8 && (foeMate || exchange(m.before, m) <= 0)) { out.why = 'La partie est déjà presque perdue : ce coup n\'y change plus grand-chose.'; return out; }
+    const parry = !new Chess(m.before).inCheck() && !m.san.endsWith('#') && mateNow(m.before, foe) && !mateNow(m.after, foe);
+    out.why = parry ? `Ce coup empêche l'échec et mat ${me ? 'qui te menaçait' : 'que tu préparais'}.` : merits(m, me, ply) || (cls === 'great' ? 'C\'était le seul coup vraiment bon dans cette position.' : cls === 'brilliant' ? 'Un sacrifice qui rapporte plus qu\'il ne coûte.' : 'Un coup sûr, qui ne change pas l\'équilibre de la partie.');
     if (cls === 'brilliant' && !new Chess(m.after).isCheckmate()) out.why = 'Un sacrifice : une pièce est offerte, mais la suite rapporte davantage.';
     return out;
   }
 
   const loss = reply?.captured ? exchange(m.after, reply) : 0;
-  if (foeMate && !foeMateBefore && !took) {
+  if (foeMate && (!foeMateBefore || foeMate === 1) && !took) {
     out.cause = 'mate';
     out.why = foeMate === 1 ? `${P.n} ${can} faire échec et mat au prochain coup.` : `${P.n} ${can} maintenant forcer l'échec et mat en ${foeMate} coups.`;
     if (reply) out.threat = { from: reply.from, to: reply.to };
     out.danger = new Chess(m.after).board().flat().find(p => p?.type === 'k' && p.color === m.color)?.square;
-  } else if (!took && hadMate && !mateFor(evA, m.color)) {
+  } else if (!took && hadMate && (hadMate === 1 || !mateFor(evA, m.color))) {
     out.cause = 'missedMate';
     out.why = hadMate === 1 ? `${me ? 'Tu pouvais' : 'L\'adversaire pouvait'} faire échec et mat tout de suite.` : `${me ? 'Tu avais' : 'L\'adversaire avait'} un échec et mat en ${hadMate} coups.`;
   } else if (loss >= 2 || (loss === 1 && level !== 'awful')) {

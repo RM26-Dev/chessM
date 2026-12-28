@@ -67,7 +67,11 @@ export function classifyMove(m, evB, evA, prevCls, prevMove) {
   const legalCount = new Chess(m.before).moves().length;
   const recapture = prevMove && prevMove.captured && prevMove.to === m.to;
   let cls;
-  if (loss <= 2 && before < 97 && after >= 45 && isSacrifice(m)) cls = 'brilliant';
+  const foe = m.color === 'w' ? -1 : 1, near = (e, s) => e.mate != null && e.mate * s > 0 ? Math.abs(e.mate) : 0, over = new Chess(m.after).isCheckmate();
+  // Un mat en un coup, permis ou raté, compte toujours
+  if (near(evA, foe) === 1 && !(near(evB, foe) && near(evB, foe) < 3) && legalCount > 1 && !isBest) return { cls: near(evB, foe) ? 'mistake' : 'blunder', loss: Math.max(loss, 20), acc: Math.min(acc, 40) };
+  if (near(evB, -foe) === 1 && !over) return { cls: 'miss', loss: Math.max(loss, 12), acc: Math.min(acc, 60) };
+  if (loss <= 2 && (before < 97 || (near(evA, -foe) && near(evA, -foe) <= 4 && (m.promotion || m.piece) === 'q')) && after >= 45 && isSacrifice(m)) cls = 'brilliant';
   else if (isBest && legalCount > 1 && !recapture && evB.secondWp != null && before - pov(evB.secondWp) >= 20 && before < 97) cls = 'great';
   else if (isBest || legalCount === 1) cls = 'best';
   else if (loss <= 2) cls = 'excellent';
@@ -77,6 +81,17 @@ export function classifyMove(m, evB, evA, prevCls, prevMove) {
   else if (loss <= 20) cls = 'mistake';
   else cls = 'blunder';
   return { cls, loss, acc };
+}
+
+// Le coup joué puis la position suivante, mieux vue, corrigent l'évaluation d'avant : on remonte la partie depuis la fin
+export function settle(E, moves) {
+  for (let i = moves.length - 1; i >= 0; i--) {
+    const m = moves[i], a = E[i], b = E[i + 1], s = m.color === 'w' ? 1 : -1, known = a.best === m.lan;
+    if (!known && (b.cp - a.cp) * s <= 0) continue;
+    const mate = b.mate == null ? null : b.mate === 0 ? s : b.mate * s > 0 ? b.mate + s : b.mate;
+    if (known && a.secondWp != null && (b.wp - a.secondWp) * s < -10) continue;
+    E[i] = { ...a, wp: b.wp, cp: b.cp, mate, best: m.lan, pv: [m.lan, ...(b.pv || [])].slice(0, 12), secondWp: known ? a.secondWp : a.wp };
+  }
 }
 
 // Analyse progressive : onUpdate(res) appelé après chaque position
@@ -94,6 +109,8 @@ export async function analyseGame(engine, startFen, moves, onUpdate, isCancelled
     if (isCancelled()) return null;
     onUpdate(res);
   }
+  settle(res.evals, moves); res.coach = null;
+  moves.forEach((m, k) => { res.cls[k] = classifyMove(m, res.evals[k], res.evals[k + 1], res.cls[k - 1]?.cls, moves[k - 1]); });
   for (const col of ['w', 'b']) {
     const list = res.cls.filter((c, i) => moves[i].color === col);
     res.acc[col] = list.length ? list.reduce((a, c) => a + c.acc, 0) / list.length : null;

@@ -8,7 +8,7 @@ export const WORLDS = {
   carte: { label: 'Expédition', desc: 'Relief, sentiers et courbes de niveau', moment: 'Étape', tone: 'clair', bar: '#20503d', squares: ['#f0f0d6', '#7f9e61'] },
   glace: { label: 'Banquise', desc: 'Glace taillée, aurore boréale', moment: 'Moment', tone: 'clair', bar: '#143f5e', squares: ['#f3fbff', '#8dbfd9'] },
   bonbon: { label: 'Confiserie', desc: 'Sucré, rond et coloré', moment: 'Moment', tone: 'clair', bar: '#b0245f', squares: ['#fff3f6', '#ee9dbb'] },
-  club: { label: 'Compétition', desc: 'Sobre, rien ne distrait', moment: 'Moment', tone: 'sombre', bar: '#191c20', squares: ['#e6e1d6', '#8a8378'] }
+  club: { label: 'Club', desc: 'Couleurs sobres, plateau de bois', moment: 'Moment', tone: 'sombre', bar: '#191c20', squares: ['#e6e1d6', '#8a8378'] }
 };
 
 const T = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];

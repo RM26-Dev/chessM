@@ -41,15 +41,18 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
   const board = new Board($('#pboard'), { onMove: mv => userMove(mv), coordsOut: true });
   board.onIllegal = (a, b) => toast(whyNot(Z.chess.fen(), a, b));
   let P = null, Z = null, timer = null;
+  const recent = [];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  // Une série ne ressert pas les problèmes vus récemment
+  const seen = p => P.used.has(p[0]) || recent.includes(p[0]);
   function pick(target) {
     if (target < 750) { // premiers problèmes : un seul coup à trouver
-      const easy = DB.filter(p => Math.abs(p[3] - target) <= 260 && p[2].split(' ').length === 2 && !P.used.has(p[0])).sort((a, b) => a[3] - b[3]).slice(0, 25);
+      const easy = DB.filter(p => Math.abs(p[3] - target) <= 260 && p[2].split(' ').length === 2 && !seen(p)).sort((a, b) => a[3] - b[3]).slice(0, 25);
       if (easy.length) return easy[Math.floor(Math.random() * easy.length)];
     }
     for (const spread of [60, 120, 250, 600, 3000]) {
-      const c = DB.filter(p => Math.abs(p[3] - target) <= spread && !P.used.has(p[0]));
+      const c = DB.filter(p => Math.abs(p[3] - target) <= spread && !seen(p));
       if (c.length) return c[Math.floor(Math.random() * c.length)];
     }
     return DB[Math.floor(Math.random() * DB.length)];
@@ -76,13 +79,13 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     if (!P || P.over) return;
     const pz = P.mode === 'daily' ? dailyPuzzle()
       : P.mode === 'rated' ? pick(store.d.ratings.puzzle.r)
-      : pick(450 + P.score * (P.mode === 'chrono' ? 45 : 65));
+      : pick(Math.max(450, Math.min(1200, store.d.ratings.puzzle.r - 350)) + P.score * (P.mode === 'chrono' ? 45 : 65));
     load(pz);
   }
 
   function load(pz) {
     const [id, fen, moves] = pz;
-    P.used.add(id);
+    P.used.add(id); recent.push(id); if (recent.length > 120) recent.shift();
     const chess = new Chess(fen);
     Z = { pz, chess, sol: moves.split(' '), step: 0, color: chess.turn() === 'w' ? 'b' : 'w', failed: false, solved: false, hinted: false, rated: false, done: false, busy: true, delta: null, id: Math.random() };
     board.setOrientation(Z.color);
@@ -209,7 +212,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     else if (Z.tip) status = `<b class="ok">Indice :</b> ${Z.tip}`;
     else if (Z.failed) status = '<b class="ko">Ce n\'est pas le bon coup. Réessaie !</b>';
     else if (Z.busy && Z.step === 0) status = '<span class="muted">Regarde le coup de l\'adversaire…</span>';
-    else status = `<span class="turn ${Z.color}"></span> Trouve le meilleur coup pour les <b>${side}</b>${mate ? `, <b>échec et mat en ${mate[1]} coup${mate[1] > 1 ? 's' : ''}</b>` : ''}`;
+    else status = `<span class="turn ${Z.color}"></span> Trouve le meilleur coup pour les <b>${side}</b>${mate && P.mode !== 'survival' && P.mode !== 'chrono' ? `, <b>échec et mat en ${mate[1]} coup${mate[1] > 1 ? 's' : ''}</b>` : ''}`;
     $('#pzStatus').innerHTML = status;
 
     let stats = '';
@@ -231,7 +234,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
       <a class="muted small" href="https://lichess.org/training/${esc(Z.pz[0])}" target="_blank" rel="noopener noreferrer">Problème n° ${esc(Z.pz[0])} (base lichess)</a>`;
 
     const acts = [];
-    if (!Z.done && !P.over && P.mode !== 'chrono') acts.push(`<button class="btn" data-act="pzHint" ${Z.lvl === 3 ? 'disabled' : ''}>${ic('lightbulb')} ${Z.lvl ? 'Plus précis' : 'Indice'}</button>`, `<button class="btn" data-act="pzSolution">${ic('eye')} ${Z.sure && !Z.failed ? 'Compter raté et voir' : 'Solution'}</button>`);
+    if (!Z.done && !P.over && P.mode !== 'chrono') acts.push(P.mode === 'survival' ? '' : `<button class="btn" data-act="pzHint" ${Z.lvl === 3 ? 'disabled' : ''}>${ic('lightbulb')} ${Z.lvl ? 'Plus précis' : 'Indice'}</button>`, `<button class="btn" data-act="pzSolution">${ic('eye')} ${Z.sure && !Z.failed ? 'Compter raté et voir' : 'Solution'}</button>`);
     if (Z.done && P.mode === 'rated') acts.push(`<button class="btn primary" data-act="pzNext">Suivant ${ic('chevron-right')}</button>`);
     if (Z.done && P.mode === 'daily') acts.push(`<button class="btn primary" data-act="pz" data-mode="rated">${ic('target')} S'entraîner</button>`);
     if (P.mode === 'chrono' && !P.over) acts.push(`<button class="btn" data-act="pzSkip">Passer ${ic('skip-forward')}</button>`);

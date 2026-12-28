@@ -17,10 +17,11 @@ const TABS = [['look', 'Univers'], ['board', 'Plateau'], ['play', 'Partie'], ['p
 // Ambiances : un réglage d'ensemble, chaque détail reste modifiable ensuite
 const ALL = { fx: true, ring: true, trail: true, page: true, click: true, amb: true, intro: true, endfx: true, foeTalk: true, pet: true, emotes: true, anim: true, speed: 'normal', notice: true };
 export const MOODS = {
-  famille: ['Famille', 'Tous les effets, la mascotte et les réactions', { ...ALL, world: 'fete' }],
+  famille: ['Famille', 'Tous les effets, la mascotte et les réactions', { ...ALL, expert: false, world: 'fete' }],
   equilibre: ['Équilibré', 'Des effets discrets, sans scène plein écran', { ...ALL, trail: false, amb: false, intro: false, endfx: false, foeTalk: false }],
-  competition: ['Compétition', 'Plateau sobre, rien ne bouge pour rien', { ...Object.fromEntries(Object.keys(ALL).map(k => [k, false])), world: 'club', anim: true, speed: 'fast', retake: true }]
+  competition: ['Compétition', 'Plateau sobre, rien ne bouge pour rien', { ...Object.fromEntries(Object.keys(ALL).map(k => [k, false])), world: 'club', anim: true, speed: 'fast', retake: true, expert: true }]
 };
+const dim = h => [1, 3, 5].reduce((s, i) => s + parseInt(h.slice(i, i + 2), 16), 0) < 210;
 const near = (a, b) => { const l = h => [1, 3, 5].reduce((s, i, k) => s + (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2 * [.2126, .7152, .0722][k], .05), [x, y] = [l(a), l(b)].sort((p, q) => q - p); return x / y < 1.45; };
 export const moodOf = p => Object.keys(MOODS).find(k => Object.entries(MOODS[k][2]).every(([a, b]) => a === 'world' || p[a] === b));
 const DEMO = 'r2q1rk1/bpp2ppp/p1npbn2/4p3/4P3/1BPP1N1P/PP1N1PP1/R1BQR1K1 w - - 0 11';
@@ -36,7 +37,7 @@ export function createSettings({ $, store, modal, onChange, onWorld, onCheck, cs
   const VIEW = {
     board: () => `<h3>Couleurs des cases</h3>
       <div class="sq-row">${THEMES.map(([k, l, a, b]) => { const [x, y] = k === 'auto' ? WORLDS[P().world].squares : k === 'perso' ? [P().lite, P().dark] : [a, b]; return `<button class="sq-btn ${store.d.theme === k ? 'on' : ''}" aria-pressed="${store.d.theme === k}" data-act="theme" data-v="${k}"><i style="--a:${x};--b:${y}"></i>${l}</button>`; }).join('')}</div>
-      ${store.d.theme === 'perso' ? `<div class="two"><label class="color">Cases claires<input type="color" data-pref="lite" value="${P().lite}"></label><label class="color">Cases foncées<input type="color" data-pref="dark" value="${P().dark}"></label></div>${near(P().lite, P().dark) ? '<p class="warn-line">Ces deux couleurs se ressemblent trop : les cases seront difficiles à distinguer.</p>' : ''}` : ''}
+      ${store.d.theme === 'perso' ? `<div class="two"><label class="color">Cases claires<input type="color" data-pref="lite" value="${P().lite}"></label><label class="color">Cases foncées<input type="color" data-pref="dark" value="${P().dark}"></label></div>${near(P().lite, P().dark) ? '<p class="warn-line">Ces deux couleurs se ressemblent trop : les cases seront difficiles à distinguer.</p>' : dim(P().lite) ? '<p class="warn-line">Ces couleurs sont très foncées : les pièces noires se verront mal.</p>' : ''}` : ''}
       ${slide('sqb', 'Luminosité des cases', 70, 130)}${slide('sqc', 'Contraste des cases', 70, 150)}
       <h3>Pièces</h3><div class="picks sets">${[['world', 'De l\'univers', P().world], ...Object.entries(WORLDS).filter(([k]) => k !== 'club').map(([k, w]) => [k, w.label, k]), ['tournoi', 'Tournoi', 'club'], ['classic', 'Noir et blanc', 'club']].map(([v, l, pv]) => `<button class="pick ${P().pieces === v ? 'on' : ''}" aria-pressed="${P().pieces === v}" data-act="setPref" data-k="pieces" data-v="${v}">${worldPreview(pv)}<span>${l}</span></button>`).join('')}</div>
       ${slide('psize', 'Taille des pièces', 80, 100, 2)}
@@ -54,7 +55,7 @@ export function createSettings({ $, store, modal, onChange, onWorld, onCheck, cs
     place: () => `<h3>Panneau de partie</h3><div class="picks three">${[['left', 'À gauche'], ['right', 'À droite'], ['below', 'En dessous']].map(([v, l]) => `<button class="pick ${P().side === v ? 'on' : ''}" aria-pressed="${P().side === v}" data-act="setPref" data-k="side" data-v="${v}"><i class="lay lay-${v}"><b></b><b></b></i><span>${l}</span></button>`).join('')}</div>
       <p class="hint">Sur téléphone, le panneau est toujours sous le plateau.</p>
       ${pick('sidew', 'Largeur du panneau', [['s', 'Étroit'], ['m', 'Normal'], ['l', 'Large']])}
-      ${slide('bsize', 'Taille du plateau', 70, 115)}
+      ${slide('bsize', 'Taille du plateau', 70, 100)}
       ${pick('noticeAt', 'Place des annonces', [['top', 'Au-dessus du plateau'], ['center', 'Au centre']])}
       ${tog('times', 'Temps passé sur chaque coup', 'Affiché à côté de chaque coup, pour les deux joueurs')}`,
     fx: () => `${tog('intro', 'Face à face avant la partie')}${tog('endfx', 'Scène de fin', 'Victoire, défaite et nulle. Un toucher la passe')}
@@ -114,7 +115,8 @@ export function createSettings({ $, store, modal, onChange, onWorld, onCheck, cs
   return {
     open(t) { if (t) tab = t; draw(); }, isOpen, refresh: () => isOpen() && draw(),
     tab: v => { tab = v; draw(); $('#modalBox .set-body').scrollTop = 0; $(`#modalBox .set-tabs [data-v="${v}"]`).focus({ preventScroll: true }); },
-    mood: v => { Object.assign(P(), MOODS[v][2]); if (MOODS[v][2].world) onWorld(MOODS[v][2].world); store.save(); onChange('mood'); draw(); },
+    apply: v => { Object.assign(P(), MOODS[v][2]); if (MOODS[v][2].world) onWorld(MOODS[v][2].world); store.save(); onChange('mood'); },
+    mood(v) { this.apply(v); draw(); },
     pick: (k, v) => { set(k, v); draw(); },
     theme: v => { store.d.theme = v; store.save(); onChange('theme'); draw(); },
     reset: () => { Object.assign(P(), DEFAULTS); store.d.theme = 'auto'; store.d.sound = true; store.save(); onChange('reset'); draw(); },
