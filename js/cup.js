@@ -30,7 +30,7 @@ export function createCup({ $, store, modal, me, plural }) {
       if (a === ME || b === ME) next.push(win ? ME : a === ME ? b : a);
       else next.push(Math.random() < 1 / (1 + 10 ** ((foe(b).elo - foe(a).elo) / 400)) ? a : b);
     }
-    c.rounds.push(next);
+    c.rounds.push(next); c.draws = 0;
     if (!win) { c.out = r.length; let l = next; while (l.length > 1) { const n = []; for (let i = 0; i < l.length; i += 2) n.push(Math.random() < 1 / (1 + 10 ** ((foe(l[i + 1]).elo - foe(l[i]).elo) / 400)) ? l[i] : l[i + 1]); c.rounds.push(l = n); } }
     else if (next.length === 1) { c.won = true; const S = store.d.stats.cups; S[c.id] = (S[c.id] || 0) + 1; }
     const best = store.d.cupBest ||= {}, reach = c.won ? 4 : c.rounds.findIndex(x => !x.includes(ME)); best[c.id] = Math.max(best[c.id] || 0, reach);

@@ -94,7 +94,7 @@ export function createProfile({ $, store, modal, onChange, name }) {
     store.save(); onChange(); return true;
   }
   $('#modalBox').addEventListener('input', e => { if (e.target.dataset.look) { set(e.target.dataset.look, e.target.value); card(); } });
-  $('#modalBox').addEventListener('change', e => { if (e.target.dataset.look) draw(); if (e.target.id === 'petName') { store.d.pet.name = e.target.value.trim().slice(0, 14) || 'Pionnette'; store.save(); onChange(); } });
+  $('#modalBox').addEventListener('change', e => { if (e.target.dataset.look) draw(); if (e.target.id === 'petName') { store.d.pet.name = e.target.value.trim().slice(0, 14) || 'Pionnette'; e.target.value = store.d.pet.name; store.save(); onChange(); } });
   return {
     open(w = 'me', t = 'kind') { who = w; tab = t; draw(); },
     tab(v) { tab = v; draw(); $('#modalBox .set-body').scrollTop = 0; },
