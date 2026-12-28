@@ -1,4 +1,6 @@
-/* Les quatre univers de ChessM */
+/* Les univers de ChessM */
+@font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("../fonts/fredoka-600.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url("../fonts/chakra-petch-700.woff2") format("woff2"); }
 @font-face { font-family: "Unbounded"; font-weight: 800; font-display: swap; src: url("../fonts/unbounded-800.woff2") format("woff2"); }
 @font-face { font-family: "Yeseva One"; font-weight: 400; font-display: swap; src: url("../fonts/yeseva-one-400.woff2") format("woff2"); }
 @font-face { font-family: "Lemonada"; font-weight: 700; font-display: swap; src: url("../fonts/lemonada-700.woff2") format("woff2"); }
@@ -9,14 +11,14 @@
   color-scheme: light;
   --bg: #2a44dc; --on-bg: #fff; --on-bg-2: #dbe2ff; --bar: #1b2fa8; --bar-2: #2c42c4; --on-bar: #fff;
   --panel: #fff; --panel-2: #ebeffd; --panel-3: #d5ddfa; --well: #ebeffd; --txt: #14173a; --txt-2: #50567f; --hair: #d9dff5; --off: #8087ad;
-  --acc: #ffd02e; --acc-ink: #14173a; --acc-txt: #1b2fa8; --sel: #14173a; --on-sel: #fff; --focus: #ff5a4d; --sel-dot: rgba(20,23,58,.42);
+  --acc: #ffd02e; --acc-ink: #14173a; --acc-txt: #1b2fa8; --sel: #14173a; --on-sel: #fff; --focus: #ff5a4d; --sel-dot: rgba(20,23,58,.42); --pop: #ff5a4d;
   --light: #e8edfb; --dark: #7b92da; --last: #ffd23a; --frame: #14173a; --coord: #fff;
   --disp: "Unbounded", sans-serif; --disp-w: 800; --disp-ls: -.03em;
   --r: 6px; --r-in: 6px; --rb: 99px; --rb-in: 6px; --r-stage: 6px 6px 120px 6px;
   --rival: radial-gradient(circle at 0 100%, #ffd02e 0 46%, transparent 46.3%), radial-gradient(circle at 100% 0, #14173a 0 26%, transparent 26.3%), #ff5a4d;
   --lift: none;
 }
-[data-world="blocs"] body { background: radial-gradient(circle at 0 100%, #ff5a4d 0 max(0px, calc(50vw - 575px)), transparent calc(max(0px, 50vw - 575px) + 1px)) fixed, radial-gradient(circle at 100% 40%, #3b55ee 0 260px, transparent 261px) fixed, var(--bg); }
+[data-world="blocs"] body { background: radial-gradient(circle at 0 100%, var(--pop) 0 max(0px, calc(50vw - 575px)), transparent calc(max(0px, 50vw - 575px) + 1px)) fixed, radial-gradient(circle at 100% 40%, color-mix(in srgb, var(--bg) 88%, #fff) 0 260px, transparent 261px) fixed, var(--bg); }
 [data-world="blocs"] .chips[data-fill] { border-radius: 99px; }
 [data-world="blocs"] .chips[data-fill] .chip-btn { border-radius: 99px; }
 
@@ -25,7 +27,7 @@
   color-scheme: dark;
   --bg: #1c1b52; --on-bg: #fff3da; --on-bg-2: #cbc7ee; --bar: #12123a; --bar-2: #2a2970; --on-bar: #fff3da;
   --panel: #2a2970; --panel-2: #37368a; --panel-3: #4a49a8; --well: #1c1b52; --txt: #fff3da; --txt-2: #d3cff3; --hair: #45449c; --off: #6f6dc0;
-  --acc: #ffb938; --acc-ink: #2a1238; --acc-txt: #ffce6e; --sel: #ffe7b8; --on-sel: #2a1238; --focus: #ff8f6b; --sel-dot: rgba(42,18,56,.6);
+  --acc: #ffb938; --acc-ink: #2a1238; --acc-txt: #ffce6e; --sel: #ffe7b8; --on-sel: #2a1238; --focus: #ff8f6b; --sel-dot: rgba(42,18,56,.6); --pop: #ff6f61;
   --good-t: #8be3ad; --mid-t: #ffcb7a; --bad-t: #ffa79a;
   --light: #f7e2b6; --dark: #c08045; --last: #c9d23c; --frame: #3a1a3c; --coord: #ffce6e;
   --disp: "Yeseva One", serif; --disp-w: 400;
@@ -33,7 +35,7 @@
   --rival: radial-gradient(ellipse 75% 70% at 50% 58%, #fff0c0 0, #ffb938 34%, #a4443f 68%, #3a1a3c 100%);
   --lift: 0 14px 34px rgba(8,6,36,.4); --pc-shadow: drop-shadow(0 3px 2px rgba(60,20,20,.45));
 }
-[data-world="ombres"] body { background: radial-gradient(ellipse 60% 55% at 50% 38%, #46388a 0, transparent 100%) fixed, var(--bg); }
+[data-world="ombres"] body { background: radial-gradient(ellipse 60% 55% at 50% 38%, color-mix(in srgb, var(--bg) 80%, #fff) 0, transparent 100%) fixed, var(--bg); }
 /* Le rideau : des festons sous la barre */
 [data-world="ombres"] .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 11px; background: radial-gradient(circle at 50% 0, var(--bar) 10.5px, transparent 11px) 50% 0 / 26px 11px repeat-x; pointer-events: none; }
 [data-world="ombres"] main { padding-top: 30px; }
@@ -48,7 +50,7 @@
   color-scheme: light;
   --bg: #d3ebe8; --on-bg: #123a6b; --on-bg-2: #36587a; --bar: #17508f; --bar-2: #2a66a8; --on-bar: #fff;
   --panel: #fff; --panel-2: #e8f4f3; --panel-3: #cde5e5; --well: #e8f4f3; --txt: #123a6b; --txt-2: #46647f; --hair: #cfe3e6; --off: #7b95aa;
-  --acc: #f5b32b; --acc-ink: #2c1d00; --acc-txt: #17508f; --sel: #17508f; --on-sel: #fff; --focus: #c4541a; --sel-dot: rgba(18,58,107,.55);
+  --acc: #f5b32b; --acc-ink: #2c1d00; --acc-txt: #17508f; --sel: #17508f; --on-sel: #fff; --focus: #c4541a; --sel-dot: rgba(18,58,107,.55); --pop: #17508f;
   --light: #eef4f3; --dark: #6ba3bd; --last: #f7cb45; --frame: #17508f; --coord: #fff;
   --disp: "Lemonada", serif; --disp-w: 700; --disp-ls: -.02em;
   --r: 16px; --r-in: 12px; --rb: 14px; --rb-in: 10px; --rf: 12px; --r-stage: 16px;
@@ -68,7 +70,7 @@
   color-scheme: light;
   --bg: #d9e2b8; --on-bg: #2b2a18; --on-bg-2: #4d4d30; --bar: #20503d; --bar-2: #2f6650; --on-bar: #fdfcf0;
   --panel: #fdfcf0; --panel-2: #eff0da; --panel-3: #dde1bd; --well: #eff0da; --txt: #2b2417; --txt-2: #5f573f; --hair: #dcdcc0; --off: #8c876c;
-  --acc: #cf3827; --acc-ink: #fff; --acc-txt: #20503d; --sel: #20503d; --on-sel: #fdfcf0; --focus: #1a5fb0; --sel-dot: rgba(43,36,23,.5);
+  --acc: #cf3827; --acc-ink: #fff; --acc-txt: #20503d; --sel: #20503d; --on-sel: #fdfcf0; --focus: #1a5fb0; --sel-dot: rgba(43,36,23,.5); --pop: #f3cf3a;
   --light: #f0f0d6; --dark: #7f9e61; --last: #f3cf3a; --frame: #fdfcf0; --coord: #33291c;
   --disp: "Barlow Condensed", sans-serif; --disp-w: 700;
   --r: 3px; --r-in: 3px; --rb: 4px; --rb-in: 3px; --r-stage: 3px;
@@ -92,4 +94,90 @@
 @media (max-width: 599px) {
   [data-world="blocs"] { --r-stage: 6px 6px 56px 6px; }
   [data-world="blocs"] .chips[data-fill="tc"] { border-radius: 27px; }
+}
+
+/* ---------- Grand Plateau ---------- */
+[data-world="fete"] {
+  color-scheme: light;
+  --bg: #6a35c9; --on-bg: #fff; --on-bg-2: #ecdfff; --bar: #45209a; --bar-2: #5b2bb8; --on-bar: #fff;
+  --panel: #fffaf0; --panel-2: #fdeed6; --panel-3: #fadfb6; --well: #fdeed6; --txt: #321663; --txt-2: #6a4f94; --hair: #f3e2c6; --off: #9583b3;
+  --acc: #ffc21a; --acc-ink: #321663; --acc-txt: #5b2bb8; --sel: #45209a; --on-sel: #fff; --focus: #ff4d6d; --sel-dot: rgba(50,22,99,.5); --pop: #ff4d6d;
+  --light: #fff0d2; --dark: #f0925a; --last: #ffd83a; --frame: #45209a; --coord: #ffe9bd;
+  --disp: "Fredoka", sans-serif; --disp-w: 600;
+  --r: 24px; --r-in: 16px; --rb: 18px; --rb-in: 13px; --rf: 16px; --r-stage: 32px;
+  --rival: repeating-conic-gradient(from 0deg at 50% 78%, #ff9a4d 0 10deg, #ff8a3a 10deg 20deg);
+  --lift: 0 6px 0 rgba(39,13,97,.35);
+}
+[data-world="fete"] body { background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--bg) 78%, #fff) 0, transparent 60%) fixed, var(--bg); }
+/* Guirlande de fanions */
+[data-world="fete"] .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 144 18'%3E%3Cpath d='M4 0h28L18 17z' fill='%23ffc21a'/%3E%3Cpath d='M40 0h28L54 17z' fill='%23ff4d6d'/%3E%3Cpath d='M76 0h28L90 17z' fill='%2325c9b0'/%3E%3Cpath d='M112 0h28l-14 17z' fill='%23fff'/%3E%3C/svg%3E") 50% 0 / 144px 18px repeat-x; }
+[data-world="fete"] body[data-screen="home"] main { padding-top: 34px; }
+[data-world="fete"] :is(.btn.primary, .cta) { box-shadow: inset 0 -4px 0 rgba(120,60,0,.28); }
+
+[data-world="fete"] :is(h1, h2), [data-world="bonbon"] :is(h1, h2) { word-spacing: .12em; }
+
+/* ---------- Néon ---------- */
+[data-world="neon"] {
+  color-scheme: dark;
+  --bg: #0d0a24; --on-bg: #f2eeff; --on-bg-2: #bdb4e6; --bar: #0d0a24; --bar-2: #2a2360; --on-bar: #f2eeff;
+  --panel: #1a1540; --panel-2: #272057; --panel-3: #362d74; --well: #120e30; --txt: #f2eeff; --txt-2: #c0b8ea; --hair: #342b6c; --off: #6a60a8;
+  --acc: #19d8f5; --acc-ink: #06142a; --acc-txt: #5fe6fb; --sel: #ff3fa8; --on-sel: #1f0216; --focus: #ffe14a; --sel-dot: rgba(255,225,74,.85); --pop: #ff3fa8; --pre: #ffe14a;
+  --good-t: #6df0ae; --mid-t: #ffd16a; --bad-t: #ff9aa8;
+  --light: #5a55a8; --dark: #2a2560; --last: #17b8a6; --frame: #0a0720; --coord: #5fe6fb;
+  --disp: "Chakra Petch", sans-serif; --disp-w: 700;
+  --r: 8px; --r-in: 6px; --rb: 6px; --rb-in: 5px; --rf: 6px; --r-stage: 8px;
+  --rival: linear-gradient(transparent 62%, rgba(255,63,168,.35)), linear-gradient(90deg, rgba(25,216,245,.45) 2px, transparent 2px) 50% 0 / 44px 100%, linear-gradient(rgba(25,216,245,.35) 2px, transparent 2px) 0 0 / 100% 44px, radial-gradient(circle at 50% 55%, #ff3fa8 0, #6b1c8a 38%, #150f38 72%);
+  --lift: 0 0 0 1px rgba(25,216,245,.35), 0 0 26px rgba(25,216,245,.13);
+}
+[data-world="neon"] body { background: linear-gradient(transparent 0 55%, color-mix(in srgb, var(--pop) 16%, transparent)) fixed, repeating-linear-gradient(90deg, rgba(110,90,220,.13) 0 1px, transparent 1px 56px) fixed, repeating-linear-gradient(rgba(110,90,220,.13) 0 1px, transparent 1px 56px) fixed, var(--bg); }
+[data-world="neon"] .topbar { box-shadow: 0 2px 0 var(--acc), 0 3px 18px color-mix(in srgb, var(--acc) 50%, transparent); }
+[data-world="neon"] .frame:not(.real-frame) { box-shadow: 0 0 0 2px var(--acc), 0 0 0 4px #0a0720, 0 0 0 6px var(--pop), 0 0 34px color-mix(in srgb, var(--pop) 40%, transparent); }
+[data-world="neon"] :is(.btn.primary, .tabbar .on) { box-shadow: 0 0 16px color-mix(in srgb, var(--acc) 55%, transparent); }
+[data-world="neon"] :is(h1, .stage-copy h1) { text-shadow: 0 0 18px rgba(25,216,245,.45); }
+
+/* ---------- Banquise ---------- */
+[data-world="glace"] {
+  color-scheme: light;
+  --bg: #d5ebf6; --on-bg: #123a54; --on-bg-2: #33586f; --bar: #143f5e; --bar-2: #225a80; --on-bar: #fff;
+  --panel: #fff; --panel-2: #ebf5fb; --panel-3: #d2e8f3; --well: #ebf5fb; --txt: #123a54; --txt-2: #48687c; --hair: #d8e8f1; --off: #7b97a8;
+  --acc: #0e73a3; --acc-ink: #fff; --acc-txt: #0e6590; --sel: #143f5e; --on-sel: #fff; --focus: #a03cc8; --sel-dot: rgba(18,58,84,.5); --pop: #8a5cf0;
+  --light: #f3fbff; --dark: #8dbfd9; --last: #7fe3c0; --frame: #143f5e; --coord: #d9f2ff;
+  --disp: "Chakra Petch", sans-serif; --disp-w: 700;
+  --r: 14px; --r-in: 10px; --rb: 10px; --rb-in: 8px; --rf: 4px; --r-stage: 60px 14px 60px 14px;
+  --rival: linear-gradient(155deg, transparent 58%, #fff 58.3% 66%, #cfeaf7 66.3% 82%, #a9d6ec 82.3%), linear-gradient(120deg, #0f3a5c 0, #1c6f8f 40%, #49d3b0 62%, #8a5cf0 100%);
+  --lift: 0 10px 26px rgba(18,58,84,.13);
+}
+[data-world="glace"] body { background: linear-gradient(115deg, rgba(73,211,176,.32), transparent 34%) fixed, linear-gradient(245deg, rgba(138,92,240,.24), transparent 38%) fixed, var(--bg); }
+[data-world="glace"] .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 15px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 15'%3E%3Cpath d='M0 0h90l-7 6-6-5-9 13-8-12-7 6-9-7-8 11-8-10-7 5-9-6-7 9z' fill='%23143f5e'/%3E%3C/svg%3E") 0 -1px / 90px 15px repeat-x; }
+[data-world="glace"] body[data-screen="home"] main { padding-top: 30px; }
+
+/* ---------- Confiserie ---------- */
+[data-world="bonbon"] {
+  color-scheme: light;
+  --bg: #ffdbe7; --on-bg: #5d1238; --on-bg-2: #7f3a5a; --bar: #b0245f; --bar-2: #c43c76; --on-bar: #fff;
+  --panel: #fff; --panel-2: #fff0f5; --panel-3: #ffdce8; --well: #fff0f5; --txt: #5d1238; --txt-2: #85486a; --hair: #fbdde8; --off: #b0839a;
+  --acc: #cf2a72; --acc-ink: #fff; --acc-txt: #b0245f; --sel: #8a1a4c; --on-sel: #fff; --focus: #0b7d6d; --sel-dot: rgba(93,18,56,.48); --pop: #16b5a0;
+  --light: #fff3f6; --dark: #ee9dbb; --last: #ffd96b; --frame: #8a1a4c; --coord: #fff;
+  --disp: "Fredoka", sans-serif; --disp-w: 600;
+  --r: 28px; --r-in: 18px; --rb: 99px; --rb-in: 16px; --rf: 20px; --r-stage: 36px;
+  --rival: radial-gradient(circle at 18% 22%, #ffd96b 0 26px, transparent 27px), radial-gradient(circle at 84% 30%, #8fe3d5 0 38px, transparent 39px), radial-gradient(circle at 12% 78%, #fff 0 18px, transparent 19px), repeating-linear-gradient(45deg, #ff8fb5 0 22px, #ff7ba7 22px 44px);
+  --lift: 0 8px 22px rgba(176,36,95,.15);
+}
+[data-world="bonbon"] body { background: radial-gradient(#ffc7d9 5px, transparent 5.5px) 0 0 / 46px 46px, radial-gradient(#fff0f5 4px, transparent 4.5px) 23px 23px / 46px 46px, var(--bg); }
+[data-world="bonbon"] .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; background: radial-gradient(circle at 50% 0, var(--bar) 13px, transparent 13.6px) 50% 0 / 30px 14px repeat-x; pointer-events: none; }
+[data-world="bonbon"] body[data-screen="home"] main { padding-top: 30px; }
+[data-world="bonbon"] .chips[data-fill] { border-radius: 24px; } [data-world="bonbon"] .chips[data-fill] .chip-btn { border-radius: 20px; }
+
+/* ---------- Compétition ---------- */
+[data-world="club"] {
+  color-scheme: dark;
+  --bg: #1f2226; --on-bg: #eceae6; --on-bg-2: #b4b2ad; --bar: #191c20; --bar-2: #30353c; --on-bar: #eceae6;
+  --panel: #2a2e34; --panel-2: #353a41; --panel-3: #434952; --well: #212429; --txt: #f0eeea; --txt-2: #bebbb5; --hair: #3a3f47; --off: #747a84;
+  --acc: #d9b66a; --acc-ink: #1d1708; --acc-txt: #e3c683; --sel: #e6e1d6; --on-sel: #1f2226; --focus: #7fb6ff; --sel-dot: rgba(20,20,20,.42); --pop: #8fa9c4;
+  --good-t: #84d6a3; --mid-t: #f0c274; --bad-t: #ff9f98;
+  --light: #e6e1d6; --dark: #8a8378; --last: #c9bd4e; --frame: #14161a; --coord: #d6d2c8;
+  --disp: "Figtree", sans-serif; --disp-w: 750; --disp-ls: -.015em;
+  --r: 8px; --r-in: 6px; --rb: 6px; --rb-in: 5px; --rf: 3px; --r-stage: 8px;
+  --rival: linear-gradient(160deg, #4a515b, #2f343b);
+  --lift: none;
 }

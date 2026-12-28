@@ -25,3 +25,23 @@ export function preMoves(chess, from, retake = false) {
   } else for (const [x, y] of RAYS[p.type]) for (let i = 1; i < 8 && add(f + x * i, r + y * i); i++);
   return out;
 }
+
+// Échiquier imaginé : la position une fois les coups d'avance joués. n : nombre de coups encore jouables
+export function ahead(chess, queue, color) {
+  const map = new Map(chess.board().flat().filter(Boolean).map(p => [p.square, { type: p.type, color: p.color }])), gone = new Set();
+  let n = 0;
+  for (const m of queue) {
+    const p = map.get(m.from); if (!p || p.color !== color) break;
+    map.delete(m.from); gone.add(m.from);
+    if (p.type === 'k' && Math.abs(FILES.indexOf(m.from[0]) - FILES.indexOf(m.to[0])) === 2) {
+      const r = m.from[1], [a, b] = m.to[0] === 'g' ? ['h', 'f'] : ['a', 'd'], t = map.get(a + r); if (t) { map.delete(a + r); map.set(b + r, t); }
+    }
+    map.set(m.to, p.type === 'p' && '18'.includes(m.to[1]) ? { type: m.promotion || 'q', color } : p); n++;
+  }
+  let fen = '';
+  for (let r = 8; r > 0; r--) { let e = 0; for (const f of FILES) { const p = map.get(f + r); if (!p) { e++; continue; } fen += (e || '') + (p.color === 'w' ? p.type.toUpperCase() : p.type); e = 0; } fen += (e || '') + (r > 1 ? '/' : ''); }
+  return {
+    n, fen, get: sq => map.get(sq),
+    getCastlingRights: c => { const o = chess.getCastlingRights(c), r = c === 'w' ? 1 : 8; return { k: o.k && !gone.has(`e${r}`) && !gone.has(`h${r}`), q: o.q && !gone.has(`e${r}`) && !gone.has(`a${r}`) }; }
+  };
+}

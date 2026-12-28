@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#1b2fa8">
+<meta name="theme-color" content="#45209a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-512-maskable.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,26 +13,27 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ChessM">
 <title>ChessM</title>
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="alternate icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="preload" href="fonts/figtree-var.woff2" as="font" type="font/woff2" crossorigin>
-<script>try { document.documentElement.dataset.world = JSON.parse(localStorage.getItem('echecs.v1')).prefs.world || 'blocs'; } catch (_) { document.documentElement.dataset.world = 'blocs'; }</script>
+<script>try { document.documentElement.dataset.world = JSON.parse(localStorage.getItem('echecs.v1')).prefs.world || 'fete'; } catch (_) { document.documentElement.dataset.world = 'fete'; }</script>
 <script>
   // Filet de sécurité : si un vieux fichier en cache provoque une erreur, on recharge une seule fois
   addEventListener('error', function () { try { if (!sessionStorage.getItem('cm-reload')) { sessionStorage.setItem('cm-reload', '1'); setTimeout(function () { location.reload(); }, 300); } } catch (_) {} });
   addEventListener('load', function () { setTimeout(function () { try { sessionStorage.removeItem('cm-reload'); } catch (_) {} }, 5000); });
 </script>
 <link rel="stylesheet" href="lib/pieces.css">
-<link rel="stylesheet" href="css/style.css?v=11">
-<link rel="stylesheet" href="css/worlds.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/worlds.css?v=12">
 <script src="lib/peerjs.min.js" defer></script>
-<script type="module" src="js/app.js?v=11"></script>
+<script type="module" src="js/app.js?v=12"></script>
 </head>
 <body data-theme="auto" data-screen="home">
+<div class="amb" id="amb" aria-hidden="true"></div>
+<div class="edge" id="edge" aria-hidden="true"></div>
 <header class="topbar">
   <button class="quit" data-act="home"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevron-left"></use></svg><span>Quitter</span></button>
   <button class="brand" data-act="home" aria-label="ChessM, accueil">
-    <svg class="logo" aria-hidden="true"><use href="icons/sprite.svg#logo"></use></svg>
+    <img class="logo" src="icons/logo.png" width="44" height="44" alt="">
     <span class="brand-name">ChessM</span>
   </button>
   <nav class="tabbar" aria-label="Sections">
@@ -66,6 +67,7 @@
         </div>
       </div>
       <div class="lineup-wrap"><h2>Choisis ton adversaire</h2><div class="lineup" id="botGrid"></div></div>
+      <div class="cups-wrap" id="cupsWrap"><h2>Tournois</h2><div id="cups"></div></div>
       <div class="worlds-wrap"><h2>Change d'univers</h2><div class="world-row" id="worldRow"></div></div>
     </div>
 
@@ -99,17 +101,20 @@
     <!-- Profil -->
     <div class="pane profile" data-pane="profile">
       <div class="panel hero">
+        <div class="card-top bn" id="meBanner"></div>
         <div class="hero-id">
-          <span class="avatar big" id="meAvatar"></span>
+          <button class="me-ava" id="meAvatar" data-act="editMe" aria-label="Modifier ton personnage"></button>
           <div class="pinfo">
-            <span class="greet" id="greet">Bonsoir,</span>
             <input id="nameInput" maxlength="16" aria-label="Ton pseudo" title="Touche pour changer ton pseudo">
-            <div class="stats" id="stats"></div>
+            <button class="tit" id="meTitle" data-act="editMe" data-v="title"></button>
           </div>
           <div class="hero-elo"><span class="elo-big" id="eloBig"></span><small id="eloCat"></small></div>
         </div>
+        <div class="hero-btns"><button class="btn primary" data-act="editMe">Mon personnage</button><button class="btn" data-act="editMe" data-v="title">Titres et récompenses</button><button class="btn" data-act="editPet">Ma mascotte</button></div>
+        <div class="stats" id="stats"></div>
         <canvas id="eloSpark" height="40" aria-label="Évolution du classement"></canvas>
       </div>
+      <div class="shelf panel hidden" id="shelf"></div>
       <div class="history" id="history"></div>
       <div class="ratings" id="ratings"></div>
       <div class="profile-end">
@@ -158,10 +163,11 @@
         <div class="pbar" id="barBottom"></div>
       </div>
       <aside class="side">
-        <div class="actions" id="actions"></div>
+        <div class="endrow"><div class="pet hidden" id="pet"></div><div class="actions" id="actions"></div></div>
         <div class="panel coach hidden" id="coach"></div>
         <div class="panel review hidden" id="review"></div>
         <div class="panel movecard">
+          <div class="mhead hidden" id="mhead"></div>
           <div class="moves" id="moves"></div>
           <form class="note-form hidden" id="noteForm" autocomplete="off"><label for="noteIn"></label><input id="noteIn" maxlength="8" autocapitalize="off" spellcheck="false"><button class="btn sm dark">Noter</button></form>
           <div class="nav">

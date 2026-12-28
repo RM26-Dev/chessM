@@ -3,6 +3,8 @@ Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unb
 Copyright 2012 The Yeseva One Project Authors (lemonad@jovanny.ru), with Reserved Font Name "Yeseva".
 Copyright 2011 The Lemonada Project Authors (https://github.com/Gue3bara/Lemonada)
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+Copyright 2018 The Chakra Petch Project Authors (https://github.com/cadsondemak/Chakra-Petch.git)
 
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

@@ -1,4 +1,5 @@
 // Échiquier : rendu, animations, glisser-déposer / toucher, promotion, flèches, badges
+import { burst, shake, still } from './fx.js?v=12';
 const FILES = 'abcdefgh';
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const pieceCls = p => `pc piece ${NAMES[p.type]} ${p.color === 'w' ? 'white' : 'black'}`;
@@ -50,7 +51,7 @@ export class Board {
     if (!on) { this.v3?.dispose(); this.v3 = null; this.el.classList.remove('real'); this.el.closest('.frame')?.classList.remove('real-frame'); return; }
     if (this.v3 && this.v3.skin !== this.v3.skinNow()) { this.v3.dispose(); this.v3 = null; }
     if (this.v3) { this.applyHighlights(); return; }
-    const { View3D } = await import('./view3d.js?v=11');
+    const { View3D } = await import('./view3d.js?v=12');
     if (!this.want3d || this.v3) return;
     this.el.classList.add('real'); this.el.closest('.frame')?.classList.add('real-frame');
     try { this.v3 = new View3D(this); } catch (e) { this.set3d(false); throw e; }
@@ -171,14 +172,44 @@ export class Board {
     this.hl = { danger: o.danger || null, last: o.lastMove ? [o.lastMove.from, o.lastMove.to] : [], check: o.check || null };
     this.deselect(); this.keep = keep;
     this.applyHighlights();
+    if (m && !o.reverse && !o.ghost) this.effects(m, o);
+  }
+  // Centre d'une case à l'écran, en 2D comme en 3D
+  center(sq) {
+    const r = this.el.getBoundingClientRect(), [x, y] = this.v3 ? this.v3.project(sq) : this.xy(sq).map(v => v + .5);
+    return [r.left + x * r.width / 8, r.top + y * r.height / 8];
+  }
+  effects(m, o) {
+    const cl = document.body.classList; if (cl.contains('irl') || still() || !this.el.offsetWidth) return;
+    if (!cl.contains('no-trail') && !this.v3 && look.speed) this.trail(m);
+    clearTimeout(this._fx);
+    this._fx = setTimeout(() => {
+      if (!this.el.isConnected || !this.el.offsetWidth) return;
+      const at = this.center(m.to), big = 'qr'.includes(m.captured || '-');
+      if (m.promotion) burst(...at, 34, 1.5);
+      else if (m.captured) { burst(...at, big ? 26 : 13, big ? 1.3 : .9); if (big) shake(this.el.closest('.frame')); }
+      else if (/[kq]/.test(m.flags || '')) burst(...at, 14, .8);
+      if (o.check && !cl.contains('no-ring')) this.wave(o.check);
+    }, look.speed * .8);
+  }
+  wave(sq) {
+    const r = document.createElement('i'), [x, y] = this.center(sq); r.className = 'wave'; r.style.cssText = `left:${x}px;top:${y}px;--w:${this.el.offsetWidth / 8}px`;
+    document.body.appendChild(r); setTimeout(() => r.remove(), 900);
+  }
+  trail(m) {
+    const [x1, y1] = this.xy(m.from), [x2, y2] = this.xy(m.to), t = document.createElement('i'); t.className = 'trail';
+    t.style.cssText = `left:${(x1 + .5) * 12.5}%;top:${(y1 + .5) * 12.5}%;width:${Math.hypot(x2 - x1, y2 - y1) * 12.5}%;rotate:${Math.atan2(y2 - y1, x2 - x1)}rad`;
+    this.sqs.after(t); setTimeout(() => t.remove(), 460);
   }
 
-  // Coup d'avance en attente
-  setPre(mv) { this.pre = mv; this.applyHighlights(); }
+  // Coups d'avance en attente, dans l'ordre
+  setPre(list) { this.pre = list?.length ? list : null; this.applyHighlights(); }
 
   applyHighlights() {
     for (const d of Object.values(this.sqEls)) d.classList.remove('last', 'check', 'danger', 'sel', 'dest', 'cap', 'kbd', 'mk-bad', 'mk-good', 'pre');
-    if (this.pre) for (const s of [this.pre.from, this.pre.to]) this.sqEls[s]?.classList.add('pre');
+    for (const d of this.sqs.querySelectorAll('[data-pn]')) delete d.dataset.pn;
+    (this.pre || []).forEach((m, i, l) => { for (const s of [m.from, m.to]) this.sqEls[s]?.classList.add('pre'); if (l.length > 1 && this.sqEls[m.to]) this.sqEls[m.to].dataset.pn = i + 1; });
+    this.pcs.querySelector('.held')?.classList.remove('held'); if (this.selected) this.pieces.get(this.selected)?.classList.add('held');
     for (const k of this.marks || []) this.sqEls[k.sq]?.classList.add(`mk-${k.kind}`);
     (this.hl.last || []).forEach(s => this.sqEls[s]?.classList.add('last'));
     if (this.hl.check) this.sqEls[this.hl.check]?.classList.add('check');
@@ -228,7 +259,7 @@ export class Board {
   }
 
   down(e) {
-    if (this.pre) this.onPreClear?.();
+    if (this.pre && (e.button > 0 || this.preSingle)) this.onPreClear?.();
     if (e.button > 0 || !this.promoEl.classList.contains('hidden')) return;
     if (this.v3?.hitClock(e)) { this.onClock?.(); return; }
     const sq = this.sqFromEvent(e);
@@ -245,6 +276,7 @@ export class Board {
       e.preventDefault();
     } else {
       if (this.selected && !this.preMode) this.onIllegal?.(this.selected, sq);
+      if (this.pre && !this.selected) this.onPreClear?.();
       this.deselect(); this.applyHighlights();
       if (this.v3) { this.orbit = [e.clientX, e.clientY]; try { this.el.setPointerCapture(e.pointerId); } catch {} }
     }

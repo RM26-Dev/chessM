@@ -1,6 +1,6 @@
 // Vue réelle : plateau en bois et pièces tournées, vus depuis la chaise du joueur
 import * as T from '../lib/three.module.min.js';
-import { look } from './board.js?v=11';
+import { look } from './board.js?v=12';
 
 const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 const FILES = 'abcdefgh';
@@ -21,12 +21,16 @@ const HEFT = (x, y) => (y > 1.12 ? .5 : x < -.2 && y > .6 ? .62 + (x + .42) * .9
 // Bois et laque assortis à l'univers : pièces claires, pièces sombres, cadre
 const SKIN = {
   blocs: [['#f1ead9', '#cfc3a8'], ['#1d2350', '#0b0e26'], ['#14173a', '#0a0c22']], ombres: [['#f0cf94', '#b98240'], ['#34204c', '#160a24'], ['#4a2a1c', '#1f0f0a']],
-  faience: [['#f6f3ea', '#cfd6d6'], ['#1b4c86', '#0c2a50'], ['#17508f', '#0d3260']], carte: [['#e9d6a6', '#a98a50'], ['#4b3a27', '#1f170e'], ['#5a4427', '#2c2010']]
+  faience: [['#f6f3ea', '#cfd6d6'], ['#1b4c86', '#0c2a50'], ['#17508f', '#0d3260']], carte: [['#e9d6a6', '#a98a50'], ['#4b3a27', '#1f170e'], ['#5a4427', '#2c2010']],
+  fete: [['#fff4dc', '#ffe3ac'], ['#5a2fb0', '#45209a'], ['#5b2bb8', '#45209a']], neon: [['#b8f6ff', '#7deaff'], ['#3a1046', '#23062e'], ['#1a1540', '#0d0a24']], glace: [['#f4fbff', '#cfeaf7'], ['#1f5f88', '#143f5e'], ['#2c6f94', '#143f5e']],
+  bonbon: [['#fff6f9', '#ffdbe7'], ['#a8265f', '#8a1a4c'], ['#c43c76', '#a8265f']], club: [['#f2efe8', '#dcd6c8'], ['#2c2f34', '#1b1d21'], ['#2a2521', '#181512']]
 };
 // Les pièces « bois » et « noir et blanc » restent lisibles dans tous les univers
 const PLAIN = { bois: [['#f7e6c4', '#d9b67c'], ['#5b3a28', '#3a2217']], net: [['#ffffff', '#e4e4e0'], ['#34363c', '#202227']] };
 // Table assortie à l'univers
-const TABLE = { blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'] };
+const TABLE = { blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'], fete: ['#ff9a4d', '#e87f33'], neon: ['#15103a', '#0b0822'], glace: ['#7fb4cf', '#5f9aba'], bonbon: ['#ff9fc0', '#f07fa6'], club: ['#33383f', '#23272c'] };
+// Matière des pièces : néon lumineux, glace polie, bonbon brillant
+const FINISH = { neon: [{ emissive: '#19d8f5', emissiveIntensity: .32 }, { emissive: '#ff3fa8', emissiveIntensity: .42 }], glace: [{ roughness: .1, clearcoat: 1 }, { roughness: .1, clearcoat: 1 }], bonbon: [{ roughness: .14, clearcoat: 1 }, { roughness: .14, clearcoat: 1 }], fete: [{ roughness: .24, clearcoat: .9 }, { roughness: .24, clearcoat: .9 }] };
 
 function wood(a, b, seed, rep = 1) {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -42,10 +46,11 @@ function wood(a, b, seed, rep = 1) {
 }
 
 let shared = null, sharedKey = '';
-const skinKey = () => `${document.documentElement.dataset.world}|${css('--light')}|${css('--dark')}|${look.skin}|${look.hq}`;
+const skinKey = () => `${document.documentElement.dataset.world}|${css('--light')}|${css('--dark')}|${css('--frame')}|${look.skin}|${look.hq}`;
 function assets() {
   if (shared && sharedKey === skinKey()) return shared;
   sharedKey = skinKey(); const own = SKIN[document.documentElement.dataset.world] || SKIN.blocs, skin = PLAIN[look.skin] ? [...PLAIN[look.skin], own[2]] : own, shade = (c, k) => `#${new T.Color(c).multiplyScalar(k).getHexString()}`;
+  const fin = PLAIN[look.skin] ? [] : FINISH[document.documentElement.dataset.world] || [], tinted = document.documentElement.style.getPropertyValue('--frame'), rimC = tinted ? [tinted, shade(tinted, .75)] : skin[2];
   const geo = {};
   for (const k in PROFILE) geo[k] = [new T.LatheGeometry(PROFILE[k].map(p => new T.Vector2(...p)), 40)];
   const sh = new T.Shape(new T.CatmullRomCurve3(HORSE.map(p => new T.Vector3(...p, 0)), false, 'centripetal').getPoints(90).map(p => new T.Vector2(p.x, p.y)));
@@ -61,10 +66,10 @@ function assets() {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; geo.r.push(box(.13, .11, .08, 0, 1.06, .24).rotateY(a)); }
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; geo.q.push(new T.SphereGeometry(.042, 12, 8).translate(Math.cos(a) * .25, 1.435, Math.sin(a) * .25)); }
   const mat = {
-    w: new T.MeshPhysicalMaterial({ map: wood(...skin[0], 11), roughness: .42, clearcoat: .45, clearcoatRoughness: .3 }),
-    b: new T.MeshPhysicalMaterial({ map: wood(...skin[1], 23), roughness: .36, clearcoat: .55, clearcoatRoughness: .25 })
+    w: new T.MeshPhysicalMaterial({ map: wood(...skin[0], 11), roughness: .42, clearcoat: .45, clearcoatRoughness: .3, ...fin[0] }),
+    b: new T.MeshPhysicalMaterial({ map: wood(...skin[1], 23), roughness: .36, clearcoat: .55, clearcoatRoughness: .25, ...fin[1] })
   };
-  return (shared = { geo, eye, mat, light: [3, 5, 9].map(s => wood(shade(css('--light'), .9), shade(css('--light'), .8), s * 91)), dark: [2, 7, 8].map(s => wood(shade(css('--dark'), .66), shade(css('--dark'), .54), s * 77)), rim: wood(...skin[2], 41, 1) });
+  return (shared = { geo, eye, mat, light: [3, 5, 9].map(s => wood(shade(css('--light'), .9), shade(css('--light'), .8), s * 91)), dark: [2, 7, 8].map(s => wood(shade(css('--dark'), .66), shade(css('--dark'), .54), s * 77)), rim: wood(...rimC, 41, 1) });
 }
 
 export class View3D {
@@ -224,8 +229,8 @@ export class View3D {
     const b = this.b, irl = document.body.classList.contains('irl');
     this.over.children.slice().forEach(m => { m.material.dispose(); this.over.remove(m); });
     const last = css('--last'), bad = css('--threat'), good = css('--best');
-    if (!irl) { (b.hl.last || []).forEach(s => this.mark(s, last, .5)); if (b.hl.check) this.mark(b.hl.check, bad, .6); if (b.selected && !b.hideDests) for (const s of b.dests) this.mark(s, css('--frame') === '#fdfcf0' ? '#33291c' : '#1b1035', .62, b.position.has(s) ? 'ring' : 'dot'); }
-    if (b.pre) for (const s of [b.pre.from, b.pre.to]) this.mark(s, '#8b3fd1', .62);
+    if (!irl) { (b.hl.last || []).forEach(s => this.mark(s, last, .5)); if (b.hl.check) this.mark(b.hl.check, bad, .6); if (b.selected && !b.hideDests) for (const s of b.dests) this.mark(s, document.documentElement.dataset.world === 'neon' ? '#ffe14a' : css('--frame') === '#fdfcf0' ? '#33291c' : '#1b1035', .62, b.position.has(s) ? 'ring' : 'dot'); }
+    for (const m of b.pre || []) for (const s of [m.from, m.to]) this.mark(s, css('--pre'), .62);
     if (b.hl.danger) this.mark(b.hl.danger, bad, .6);
     if (b.selected) this.mark(b.selected, last, .7);
     if (b.cursor) this.mark(b.cursor, css('--focus'), 1, 'ring');
