@@ -2,10 +2,11 @@
 // Base : lichess puzzle database (CC0)
 import { Chess } from '../lib/chess.js';
 import { Board } from './board.js?v=10';
-import { update, shown } from './rating.js?v=10';
+import { update, shown, placed } from './rating.js?v=10';
 import { play } from './sound.js?v=10';
 import { confetti, shake } from './fx.js?v=10';
 import { ic } from './ui.js?v=10';
+import { whyNot } from './coach.js?v=10';
 
 const THEMES = {
   mateIn1: 'Mat en 1', mateIn2: 'Mat en 2', mateIn3: 'Mat en 3', mateIn4: 'Mat en 4', mate: 'Mat',
@@ -38,6 +39,7 @@ export function currentStreak(daily) {
 
 export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) {
   const board = new Board($('#pboard'), { onMove: mv => userMove(mv), coordsOut: true });
+  board.onIllegal = (a, b) => toast(whyNot(Z.chess.fen(), a, b));
   let P = null, Z = null, timer = null;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -81,7 +83,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     Z = { pz, chess, sol: moves.split(' '), step: 0, color: chess.turn() === 'w' ? 'b' : 'w', failed: false, solved: false, hinted: false, rated: false, done: false, busy: true, delta: null, id: Math.random() };
     board.setOrientation(Z.color);
     board.setPosition(fen, {});
-    board.setArrows([]); board.setBadge(null);
+    board.setArrows([]); board.setBadge(null); board.setMarks([]);
     render();
     later(650, () => { autoMove(); Z.busy = false; render(); });
   }
@@ -102,7 +104,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     if (!Z || Z.busy || Z.done) return;
     let m; try { m = Z.chess.move(mv); } catch { return; }
     const ok = m.lan === Z.sol[Z.step] || Z.chess.isCheckmate();
-    show(m); snd(m);
+    board.setMarks([]); Z.tip = ''; show(m); snd(m);
     if (ok) {
       Z.step++;
       board.flash(m.to, 'good', 700);
@@ -197,6 +199,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     let status;
     if (Z.solved) status = '<b class="ok">Bravo, c\'est réussi !</b>';
     else if (Z.done && Z.failed) status = '<b class="ko">Voici la solution</b>';
+    else if (Z.tip) status = `<b class="ok">Indice :</b> ${Z.tip}`;
     else if (Z.failed) status = '<b class="ko">Ce n\'est pas le bon coup. Réessaie !</b>';
     else if (Z.busy && Z.step === 0) status = '<span class="muted">Regarde le coup de l\'adversaire…</span>';
     else status = `<span class="turn ${Z.color}"></span> Trouve le meilleur coup pour les <b>${side}</b>${mate ? `, <b>mat en ${mate[1]}</b>` : ''}`;
@@ -206,7 +209,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     const R = store.d.ratings.puzzle;
     if (P.mode === 'survival') stats = `<span class="hearts" aria-label="${P.lives} vie${P.lives > 1 ? 's' : ''}">${ic('heart', 'full').repeat(P.lives)}${ic('heart', 'lost').repeat(3 - P.lives)}</span><span class="pz-score">${P.score}</span>`;
     else if (P.mode === 'chrono') stats = `<span class="pz-clock" id="pzClock">${fmt(P.endAt - performance.now())}</span><span class="pz-score">${P.score}</span>${P.errors ? `<span>${P.errors > 1 ? `${P.errors} erreurs` : '1 erreur'}</span>` : ''}`;
-    else if (P.mode === 'rated') stats = `<span class="pz-rating">${ic('puzzle')} ${shown(R)}${Z.delta != null ? ` <i class="${Z.delta >= 0 ? 'up' : 'down'}">${Z.delta >= 0 ? '+' : ''}${Z.delta}</i>` : ''}</span>`;
+    else if (P.mode === 'rated') stats = `<span class="pz-rating">${ic('puzzle')} ${placed(R) ? shown(R) : `${R.n} sur 5 avant ton classement`}${Z.delta != null && placed(R) ? ` <i class="${Z.delta >= 0 ? 'up' : 'down'}">${Z.delta >= 0 ? '+' : ''}${Z.delta}</i>` : ''}</span>`;
     else stats = `<span class="pz-streak" title="Série de jours">${ic('flame')} ${currentStreak(store.d.daily)}</span>`;
     $('#pzTop').innerHTML = `<b>${ic(MODES[P.mode].icon)} ${MODES[P.mode].title}</b><div class="pz-stats">${stats}</div>`;
 
@@ -215,13 +218,13 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     $('#pzPanel').innerHTML = `
       <div class="pz-info"><span>Difficulté</span><b>${P.mode === 'survival' || P.mode === 'chrono' ? 'Progressive' : Z.pz[3]}</b></div>
       ${Z.done ? `<div class="pz-themes">${themes.map(t => `<span>${t}</span>`).join('')}</div>` : '<p class="muted small">Les thèmes du problème s\'affichent une fois terminé.</p>'}
-      ${P.mode === 'daily' ? `<p class="muted small">${daily ? 'Problème du jour déjà joué. Le suivant arrive demain.' : 'Un nouveau problème chaque jour, le même pour toute la famille. Réussis-le pour garder ta série.'}</p>` : ''}
+      ${P.mode === 'daily' ? `<p class="muted small">${daily ? 'Problème du jour déjà joué. Le suivant arrive demain.' : 'Un nouveau problème chaque jour, le même pour tout le monde. Réussis-le pour garder ta série.'}</p>` : ''}
       ${P.mode === 'survival' ? '<p class="muted small">Les problèmes deviennent de plus en plus durs. 3 erreurs et c\'est fini !</p>' : ''}
       ${P.mode === 'chrono' ? '<p class="muted small">Un maximum de problèmes en 3 minutes. Chaque erreur coûte 10 secondes.</p>' : ''}
       <a class="muted small" href="https://lichess.org/training/${esc(Z.pz[0])}" target="_blank" rel="noopener noreferrer">Problème n° ${esc(Z.pz[0])} (base lichess)</a>`;
 
     const acts = [];
-    if (!Z.done && !P.over && P.mode !== 'chrono') acts.push(`<button class="btn" data-act="pzHint">${ic('lightbulb')} Indice</button>`, `<button class="btn" data-act="pzSolution">${ic('eye')} Solution</button>`);
+    if (!Z.done && !P.over && P.mode !== 'chrono') acts.push(`<button class="btn" data-act="pzHint">${ic('lightbulb')} Indice</button>`, `<button class="btn" data-act="pzSolution">${ic('eye')} ${Z.sure && !Z.failed ? 'Compter raté et voir' : 'Solution'}</button>`);
     if (Z.done && P.mode === 'rated') acts.push(`<button class="btn primary" data-act="pzNext">Suivant ${ic('chevron-right')}</button>`);
     if (Z.done && P.mode === 'daily') acts.push(`<button class="btn primary" data-act="pz" data-mode="rated">${ic('target')} S'entraîner</button>`);
     if (P.mode === 'chrono' && !P.over) acts.push(`<button class="btn" data-act="pzSkip">Passer ${ic('skip-forward')}</button>`);
@@ -232,11 +235,15 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
   function hint() {
     if (!Z || Z.done || Z.busy) return;
     Z.hinted = true;
-    board.flash(Z.sol[Z.step].slice(0, 2), 'hint', 1600);
+    const sq = Z.sol[Z.step].slice(0, 2), t = Z.chess.get(sq).type;
+    Z.tip = `${{ p: 'c\'est ton pion', n: 'c\'est ton cavalier', b: 'c\'est ton fou', r: 'c\'est ta tour', q: 'c\'est ta dame', k: 'c\'est ton roi' }[t]} en ${sq} qui doit jouer.`;
+    render(); board.setMarks([{ sq, kind: 'good' }]);
   }
   function giveUp() {
     if (!Z || Z.done || Z.busy) return;
+    if (!Z.failed && !Z.sure && ['rated', 'daily'].includes(P.mode)) { Z.sure = true; render(); return; }
     if (!Z.failed) { Z.failed = true; rate(0); }
+    board.setMarks([]); Z.tip = '';
     if (P.mode === 'daily') recordDaily(false);
     if (P.mode === 'survival') { P.lives--; solution(() => { if (P.lives <= 0) endSession(); else next(); }); }
     else solution();

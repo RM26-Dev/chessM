@@ -261,7 +261,7 @@ main { padding: 14px 10px 32px; max-width: 1180px; margin: 0 auto; }
 .pname { font-weight: 700; font-size: 17px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pelo { color: var(--on-bg-2); font-weight: 500; font-size: 14px; }
 .capt { height: 20px; display: flex; align-items: center; gap: 4px; }
-.cgroup { display: inline-flex; }
+.cgroup { display: inline-flex; padding: 0 8px 0 2px; border-radius: 6px; background: var(--light); }
 .capt .piece { display: inline-block; width: 20px; height: 20px; margin-right: -8px; }
 .adv { color: var(--on-bg-2); font-size: 13px; margin-left: 10px; }
 .clock { font-weight: 700; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; padding: 10px 12px; border-radius: var(--rb-in); min-width: 92px; text-align: center; color: var(--on-bg); background: color-mix(in srgb, var(--on-bg) 12%, transparent); }
@@ -275,6 +275,7 @@ main { padding: 14px 10px 32px; max-width: 1180px; margin: 0 auto; }
 .evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; transition: height .4s var(--ease); }
 .evalbar.flip .fill { bottom: auto; top: 0; }
 #evalTxt { display: none; }
+#game .side .actions { order: 3; }
 .actions { display: flex; gap: 8px; }
 .actions .btn { flex: 1; background: var(--panel); }
 .actions .btn:hover { background: var(--panel-2); }
@@ -297,7 +298,8 @@ main { padding: 14px 10px 32px; max-width: 1180px; margin: 0 auto; }
 .glyph .ic { width: 70%; height: 70%; }
 .tone-good { background: var(--good); } .tone-mid { background: var(--mid); } .tone-bad { background: var(--bad); }
 .nav { display: flex; border-top: 1px solid var(--hair); }
-.nav button { flex: 1; min-height: 48px; font-size: 20px; display: grid; place-items: center; transition: background .15s; }
+.nav button span { font-size: 12px; font-weight: 600; line-height: 1; }
+.nav button { flex: 1; min-width: 0; min-height: 56px; font-size: 20px; display: grid; place-content: center; justify-items: center; gap: 4px; transition: background .15s; }
 .nav button:hover { background: var(--panel-3); }
 
 /* ---------- Revue ---------- */
@@ -357,8 +359,8 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
   :root { --bs: min(calc(100dvh - 200px), calc(100vw - 500px), 740px); }
   .game-layout { flex-direction: row; align-items: flex-start; justify-content: center; gap: 26px; }
   .side { width: 390px; max-width: none; max-height: calc(var(--bs) + 104px); }
-  .side .actions { order: 3; }
-  .movecard { flex: 1 0 160px; min-height: 0; }
+  body[data-screen="game"]:not(.reviewing) .side { height: calc(var(--bs) + 104px); }
+  .movecard { flex: 1 0 170px; min-height: 0; }
   .moves { max-height: none; flex: 1; }
   .reviewing .movecard { flex-grow: 0; }
   .side .review { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
@@ -377,10 +379,24 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
   body[data-screen="game"] main { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
+/* Téléphone : tout ce qui sert reste à l'écran */
+@media (max-width: 899px) {
+  .rival { min-height: 120px; padding: 6px; }
+  .rival .piece { width: 108px; }
+  .stage { overflow: clip; }
+  .stage .cta { position: sticky; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px); z-index: 5; }
+  .coach { padding: 12px; gap: 8px; }
+  .coach-say { font-size: 16px; min-height: 44px; }
+  .coach .btn-row { flex-wrap: nowrap; gap: 6px; }
+  .coach .btn.sm { padding-inline: 6px; min-width: 0; }
+  #game .game-layout { gap: 8px; }
+}
+
 /* ---------- Vue réelle ---------- */
 .c3d { display: block; position: absolute; left: calc(-1 * var(--fp)); top: calc(-1 * var(--fp)); width: var(--fs); height: var(--fs); }
 .board.real > :is(.sqs, .pcs, .coords, .arrows, .ghostpc) { display: none; }
 .frame.real-frame { background: none !important; box-shadow: none; }
+.real-frame .c3d { border-radius: var(--r-in); }
 .frame.real-frame::before { display: none; }
 .nav button[aria-pressed="true"] { background: var(--acc); color: var(--acc-ink); }
 /* Comme en club : aucune aide sur le plateau */
@@ -419,8 +435,27 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 @media (min-width: 700px) { .lessons { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 #learnTop span { font-weight: 600; }
 .stars { display: flex; gap: 4px; font-size: 32px; margin-top: 8px; color: var(--acc-txt); }
-.stars .full { fill: currentColor; } .stars .lost { opacity: .35; }
+.stars .full { --ic-fill: currentColor; } .stars .lost { opacity: .35; }
 .goal { margin: 0; }
+.lessons.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.school > h2 { margin-bottom: 10px; }
+.school > h2 + p { margin-top: -6px; }
+.ask-piece { margin: 0; }
+.ask-piece .piece { display: block; width: 96px; height: 96px; }
+.no-co .coords { visibility: hidden; }
+.sheet { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.history > h2 { margin-bottom: 10px; }
+.history > p { margin: 0; }
+.hist-list { border-radius: var(--r); overflow: hidden; background: var(--panel); color: var(--txt); margin-bottom: 10px; }
+.hist { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 12px; min-height: 60px; text-align: left; }
+.hist + .hist { border-top: 1px solid var(--hair); }
+.hist:hover { background: var(--panel-2); }
+.hist .piece { width: 42px; height: 42px; flex: none; }
+.hist > span:nth-child(2) { flex: 1; min-width: 0; }
+.hist b { display: block; font-weight: 700; line-height: 1.25; }
+.hist small { font-size: 14px; color: var(--txt-2); }
+.hist-go { font-weight: 700; color: var(--acc-txt); }
+.rtile small { font-weight: 500; font-size: 14px; color: var(--txt-2); }
 
 /* ---------- Écran problème ---------- */
 .pz-top { display: flex; align-items: center; justify-content: space-between; min-height: 46px; gap: 8px; }
@@ -433,7 +468,7 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 .pz-rating i.down { background: var(--bad); }
 .elo-change .up { color: var(--good-t); } .elo-change .down { color: var(--bad-t); }
 .hearts { display: flex; gap: 3px; font-size: 21px; }
-.hearts .full { fill: currentColor; }
+.hearts .full { --ic-fill: currentColor; }
 .hearts .lost { opacity: .4; }
 .pz-status { min-height: 48px; padding: 11px 14px; border-radius: var(--r-in); background: var(--panel); color: var(--txt); }
 .pz-status .muted { color: var(--txt-2); }

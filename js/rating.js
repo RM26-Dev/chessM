@@ -2,16 +2,18 @@
 const SC = 173.7178, TAU = 0.5;
 
 export const CATS = {
-  bullet: { label: 'Bullet', icon: 'zap' },
-  blitz: { label: 'Blitz', icon: 'flame' },
-  rapide: { label: 'Rapide', icon: 'timer' },
-  classique: { label: 'Classique', icon: 'crown' },
+  bullet: { label: 'Éclair', icon: 'zap' },
+  blitz: { label: 'Vite', icon: 'flame' },
+  rapide: { label: 'Tranquille', icon: 'timer' },
+  classique: { label: 'Sans limite', icon: 'crown' },
   puzzle: { label: 'Problèmes', icon: 'puzzle' }
 };
 
 export const newRating = (r = 1000, rd = 250) => ({ r, rd, vol: 0.06, n: 0, hist: [Math.round(r)] });
 export const shown = p => Math.round(p.r);
-export const provisional = p => p.rd > 110;
+// Classement affiché après quelques résultats seulement
+export const PLACEMENT = 5;
+export const placed = p => p.n >= PLACEMENT;
 
 // Catégorie selon la cadence (durée estimée = base + 40 × incrément)
 export function catOf(tc) {

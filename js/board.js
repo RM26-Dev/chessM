@@ -202,7 +202,9 @@ export class Board {
 
   down(e) {
     if (e.button > 0 || !this.promoEl.classList.contains('hidden')) return;
+    if (this.v3?.hitClock(e)) { this.onClock?.(); return; }
     const sq = this.sqFromEvent(e);
+    if (sq && this.onTap) { e.preventDefault(); this.onTap(sq); return; }
     if (!sq) { if (this.v3) { this.orbit = [e.clientX, e.clientY]; try { this.el.setPointerCapture(e.pointerId); } catch {} } return; }
     if (this.selected && this.dests.has(sq)) { e.preventDefault(); this.tryMove(this.selected, sq); return; }
     const p = this.position.get(sq);
@@ -213,6 +215,7 @@ export class Board {
       try { this.el.setPointerCapture(e.pointerId); } catch {}
       e.preventDefault();
     } else {
+      if (this.selected) this.onIllegal?.(this.selected, sq);
       this.deselect(); this.applyHighlights();
       if (this.v3) { this.orbit = [e.clientX, e.clientY]; try { this.el.setPointerCapture(e.pointerId); } catch {} }
     }
@@ -240,7 +243,7 @@ export class Board {
         requestAnimationFrame(() => requestAnimationFrame(() => d.el.classList.remove('snap')));
       } else {
         this.place(d.el, d.sq); this.v3?.settle();
-        if (sq !== d.sq) { this.deselect(); this.applyHighlights(); }
+        if (sq !== d.sq) { if (sq) this.onIllegal?.(d.sq, sq); this.deselect(); this.applyHighlights(); }
       }
     } else if (d.was) { this.deselect(); this.applyHighlights(); }
   }

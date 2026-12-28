@@ -14,7 +14,9 @@ const PROFILE = {
   k: [...base, [.26, .28], [.175, .52], [.14, 1.05], [.26, 1.09], [.26, 1.14], [.17, 1.17], [.21, 1.36], [.25, 1.5], [.2, 1.55], [.08, 1.6], [0, 1.61]],
   n: [...base, [.27, .25], [.26, .3], [0, .3]]
 };
-const HORSE = [[-.24, .28], [-.2, .42], [-.05, .62], [-.03, .74], [-.14, .72], [-.25, .66], [-.33, .7], [-.35, .79], [-.29, .88], [-.16, 1.02], [-.1, 1.13], [-.06, 1.27], [.02, 1.15], [.14, 1.08], [.24, .92], [.28, .7], [.26, .45], [.25, .28]];
+const HORSE = [[-.2, .26], [-.25, .4], [-.21, .55], [-.09, .7], [-.12, .75], [-.22, .71], [-.33, .65], [-.41, .69], [-.42, .78], [-.36, .89], [-.24, 1.02], [-.16, 1.12], [-.12, 1.29], [-.03, 1.17], [.09, 1.12], [.2, .99], [.27, .79], [.28, .58], [.25, .42], [.24, .26]];
+// Table assortie à l'univers
+const TABLE = { blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'] };
 
 function wood(a, b, seed, rep = 1) {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -37,6 +39,7 @@ function assets() {
   const sh = new T.Shape(new T.CatmullRomCurve3(HORSE.map(p => new T.Vector3(...p, 0)), false, 'centripetal').getPoints(90).map(p => new T.Vector2(p.x, p.y)));
   const head = new T.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: true, bevelThickness: .1, bevelSize: .06, bevelSegments: 8, curveSegments: 8 });
   head.translate(0, 0, -.1); head.rotateY(-Math.PI / 2); geo.n.push(head);
+  for (const s of [-1, 1]) geo.n.push(new T.SphereGeometry(.035, 10, 8).translate(s * .2, .93, -.2));
   const box = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z);
   geo.k.push(box(.07, .26, .07, 0, 1.71, 0), box(.19, .07, .07, 0, 1.73, 0));
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; geo.r.push(box(.13, .11, .08, 0, 1.06, .24).rotateY(a)); }
@@ -70,16 +73,57 @@ export class View3D {
     }
     const pm = new T.PMREMGenerator(this.gl); S.environment = pm.fromScene(env, .03).texture; S.environmentIntensity = .55; pm.dispose();
     const sun = new T.DirectionalLight('#fff1da', 2.3); sun.position.set(-5, 10, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 24 }); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; S.add(sun);
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 24 }); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; S.add(sun);
     this.root = new T.Group(); S.add(this.root);
     const rim = new T.Mesh(new T.BoxGeometry(9.1, .42, 9.1), new T.MeshPhysicalMaterial({ map: A.rim, roughness: .45, clearcoat: .4 })); rim.position.y = -.225; rim.receiveShadow = rim.castShadow = true; this.root.add(rim);
     const tile = new T.BoxGeometry(1, .04, 1), mats = [A.light, A.dark].map(l => l.map(map => new T.MeshPhysicalMaterial({ map, roughness: .5, clearcoat: .3, clearcoatRoughness: .35 })));
     for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
       const m = new T.Mesh(tile, mats[(f + r) % 2 ? 0 : 1][(f * 5 + r * 3) % 3]); m.position.set(f - 3.5, -.02, 3.5 - r); m.receiveShadow = true; this.root.add(m);
     }
-    const table = new T.Mesh(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: .34 })); table.position.y = -.44; table.receiveShadow = true; S.add(table);
+    const tint = TABLE[document.documentElement.dataset.world] || TABLE.blocs;
+    const table = new T.Mesh(new T.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: wood(...tint, 19, 20), roughness: 1, envMapIntensity: .3 })); table.position.y = -.44; table.receiveShadow = true; S.add(table);
+    S.background = new T.Color(tint[1]); S.fog = new T.Fog(tint[1], 26, 60);
+    this.props = new T.Group(); S.add(this.props); this.taken = new T.Group(); this.props.add(this.taken);
+    if (this.b.scene) this.buildClock();
     this.coords = new T.Group(); this.root.add(this.coords);
     this.over = new T.Group(); this.root.add(this.over); this.arrowG = new T.Group(); this.root.add(this.arrowG); this.men = new T.Group(); this.root.add(this.men);
+  }
+  // Pendule posée derrière le plateau, à presser comme en club
+  buildClock() {
+    const g = this.clock = new T.Group(), dark = new T.MeshPhysicalMaterial({ color: '#23201f', roughness: .45, clearcoat: .4 });
+    const body = new T.Mesh(new T.BoxGeometry(3.3, 1, .9), dark); body.position.y = .5; g.add(body);
+    this.face = document.createElement('canvas'); this.face.width = 660; this.face.height = 200;
+    this.faceTex = new T.CanvasTexture(this.face); this.faceTex.colorSpace = T.SRGBColorSpace;
+    const f = new T.Mesh(new T.PlaneGeometry(3.1, .94), new T.MeshBasicMaterial({ map: this.faceTex, toneMapped: false })); f.position.set(0, .5, .46); g.add(f);
+    this.keys = [-1, 1].map(s => { const k = new T.Mesh(new T.BoxGeometry(1.45, .16, .6), new T.MeshPhysicalMaterial({ color: '#d9d2c4', roughness: .4, clearcoat: .4 })); k.position.set(s * .8, 1.06, 0); g.add(k); return k; });
+    g.traverse(m => { m.castShadow = true; }); g.position.set(2.7, -.4, -6.1); g.rotation.x = -.42; g.visible = false; this.props.add(g);
+  }
+  setClock(c) {
+    if (!this.clock) return;
+    const sig = c ? Object.values(c).join() : ''; if (sig === this.clockSig) return; this.clockSig = sig;
+    if (this.clock.visible !== !!c) { this.clock.visible = !!c; this.camera(); }
+    if (!c) { this.draw(); return; }
+    const x = this.face.getContext('2d'), acc = css('--acc'), ink = css('--acc-ink');
+    x.fillStyle = '#23201f'; x.fillRect(0, 0, 660, 200); x.textAlign = 'center';
+    [['Toi', c.me, c.on], [c.name, c.opp, !c.on]].forEach(([n, t, on], i) => {
+      const L = i * 330 + 10; x.fillStyle = on ? (c.press ? acc : '#f4efe4') : '#8d877c'; x.fillRect(L, 10, 310, 180);
+      x.fillStyle = on && c.press ? ink : '#15120f'; x.font = '700 92px Figtree, sans-serif'; x.fillText(t, L + 155, 112); x.font = '600 38px Figtree, sans-serif'; x.fillText(n, L + 155, 168);
+    });
+    this.faceTex.needsUpdate = true; this.keys[0].position.y = c.on ? 1.08 : .98; this.keys[1].position.y = c.on ? .98 : 1.08; this.keys[0].material.color.set(c.press ? acc : '#d9d2c4');
+    this.draw();
+  }
+  hitClock(e) { if (!this.clock?.visible) return false; this.aim(e); return this.ray.intersectObject(this.clock, true).length > 0; }
+  showCoords(on) { this.coords.visible = on; this.draw(); }
+  // Pièces prises, rangées au bord de la table
+  lay(want) {
+    if (!this.b.scene) return;
+    const n = {}; for (const p of want.values()) n[p.color + p.type] = (n[p.color + p.type] || 0) + 1;
+    const sig = JSON.stringify(n); if (sig === this.takenSig) return; this.takenSig = sig; this.taken.clear();
+    const mine = this.b.orientation;
+    for (const c of ['w', 'b']) {
+      const out = [...'qrbnp'].flatMap(t => Array(Math.max(0, { q: 1, r: 2, b: 2, n: 2, p: 8 }[t] - (n[c + t] || 0))).fill(t)), step = Math.min(.62, 4.6 / Math.max(1, out.length));
+      out.forEach((t, i) => { const g = this.model({ type: t, color: c }); g.scale.multiplyScalar(.62); g.position.set(-4.1 + i * (c === mine ? step : Math.max(step, .5)), -.44, c === mine ? -5.5 : 5.15); this.taken.add(g); });
+    }
   }
   label(t) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
@@ -88,7 +132,7 @@ export class View3D {
     return m;
   }
   orient() {
-    const flip = this.b.orientation === 'b'; this.flip = flip;
+    const flip = this.b.orientation === 'b'; this.flip = flip; this.props.rotation.y = flip ? Math.PI : 0; this.takenSig = null; this.lay(this.b.position);
     this.coords.children.slice().forEach(m => { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); this.coords.remove(m); });
     for (let i = 0; i < 8; i++) {
       const s = flip ? -1 : 1, a = this.label(FILES[i]), r = this.label(String(i + 1));
@@ -98,7 +142,7 @@ export class View3D {
     this.camera();
   }
   camera() {
-    const d = 18.4 + 4.5 * Math.abs(Math.sin(this.az)), a = this.az + (this.flip ? Math.PI : 0), e = this.el, look = new T.Vector3(0, .15, 0);
+    const d = (this.clock?.visible ? 20 : 18.6) + 4.5 * Math.abs(Math.sin(this.az)), a = this.az + (this.flip ? Math.PI : 0), e = this.el, look = new T.Vector3(0, .1, this.b.scene ? (this.flip ? .35 : -.35) : 0);
     this.cam.position.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d);
     this.cam.lookAt(look); this.cam.updateMatrixWorld(); this.b.drawBadge(); this.draw();
   }
@@ -107,10 +151,14 @@ export class View3D {
     this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.b.drawBadge(); this.draw();
   }
   pos(sq) { return [sq.charCodeAt(0) - 100.5, 4.5 - +sq[1]]; }
-  piece(p, sq) {
+  model(p) {
     const g = new T.Group(); for (const geo of this.A.geo[p.type]) { const m = new T.Mesh(geo, this.A.mat[p.color]); m.castShadow = m.receiveShadow = true; g.add(m); }
-    if (p.type === 'n') g.rotation.y = p.color === 'w' ? -Math.PI / 5 : Math.PI - Math.PI / 5;
-    const [x, z] = this.pos(sq); g.position.set(x, 0, z); g.userData = { k: p.color + p.type, sq }; g.scale.y = .86; this.men.add(g);
+    if (p.type === 'n') g.rotation.y = Math.PI / 2 - .4 + (p.color === 'b' ? Math.PI : 0);
+    g.scale.y = .86; return g;
+  }
+  piece(p, sq) {
+    const g = this.model(p);
+    const [x, z] = this.pos(sq); g.position.set(x, 0, z); g.userData = { k: p.color + p.type, sq }; this.men.add(g);
     return g;
   }
   slide(g, sq, hop) {
@@ -120,6 +168,7 @@ export class View3D {
     for (const o of this.anims) if (o.g === g) this.anims.delete(o); this.anims.add(an); this.loop();
   }
   sync(want, o = {}) {
+    this.lay(want);
     const m = o.move;
     if (m) {
       const from = o.reverse ? m.to : m.from, to = o.reverse ? m.from : m.to, g = this.map.get(from);
@@ -178,7 +227,7 @@ export class View3D {
   square(v) { if (!v) return null; const f = Math.floor(v.x + 4), r = Math.floor(4 - v.z); return f < 0 || f > 7 || r < 0 || r > 7 ? null : FILES[f] + (r + 1); }
   drag(sq, e) { const g = this.map.get(sq), v = this.aim(e, .45); if (g && v) { g.position.set(v.x, .45, v.z); this.draw(); } }
   settle() { for (const [sq, g] of this.map) { const [x, z] = this.pos(sq); if (g.userData.sq !== sq || Math.hypot(g.position.x - x, g.position.z - z, g.position.y) > .01) this.slide(g, sq, 0); } }
-  orbit(dx, dy) { this.az = Math.max(-1.1, Math.min(1.1, this.az - dx * .006)); this.el = Math.max(.42, Math.min(1.5, this.el + dy * .005)); this.camera(); }
+  orbit(dx, dy) { this.az = Math.max(-1.1, Math.min(1.1, this.az - dx * .006)); this.el = Math.max(.6, Math.min(1.5, this.el + dy * .005)); this.camera(); }
   recenter() { this.az = 0; this.el = 1.02; this.camera(); }
   project(sq) { const [x, z] = this.pos(sq), v = new T.Vector3(x + (this.flip ? -.36 : .36), 1.15, z).project(this.cam), c = this.cv, b = this.b.el; return [((v.x + 1) / 2 * c.clientWidth + c.offsetLeft) / b.clientWidth * 8, ((1 - v.y) / 2 * c.clientHeight + c.offsetTop) / b.clientHeight * 8]; }
   loop() { if (!this.raf) this.raf = requestAnimationFrame(t => this.frame(t)); }

@@ -252,3 +252,16 @@ export function hintText(fen, uci, level) {
   if ('nb'.includes(m.piece) && m.from[1] === (m.color === 'w' ? '1' : '8')) return 'Fais entrer une nouvelle pièce en jeu.';
   return m.piece === 'p' ? 'Un pion peut gagner de la place.' : 'Une de tes pièces serait mieux placée ailleurs.';
 }
+
+// Pourquoi un coup est refusé
+const RULE = {
+  p: 'Le pion avance tout droit et prend en diagonale.', n: 'Le cavalier se déplace en L : deux cases, puis une sur le côté.',
+  b: 'Le fou se déplace en diagonale, sans sauter les autres pièces.', r: 'La tour avance en ligne droite, sans sauter les autres pièces.',
+  q: 'La dame va tout droit ou en diagonale, sans sauter les autres pièces.', k: 'Le roi avance d\'une seule case, jamais vers une case attaquée.'
+};
+export function whyNot(fen, from, to) {
+  const c = new Chess(fen), p = c.get(from); if (!p) return '';
+  if (c.inCheck()) return 'Ton roi est en échec : mets-le d\'abord à l\'abri.';
+  if (p.type !== 'p' && p.type !== 'k' && c.attackers(to, p.color).includes(from)) return 'Impossible : ce coup laisserait ton roi en échec.';
+  return RULE[p.type];
+}
