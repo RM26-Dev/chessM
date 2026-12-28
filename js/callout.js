@@ -1,5 +1,5 @@
 // Annonces des coups évidents (échec, mat, en passant, roque, promotion, grosses prises) + voix du navigateur
-export const callouts = { voice: true, visual: true };
+export const callouts = { voice: true, visual: true, volume: .9 };
 let frVoice = null;
 const hasTTS = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
@@ -16,7 +16,7 @@ export function speak(text) {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'fr-FR'; if (frVoice) u.voice = frVoice;
-    u.rate = 1.08; u.volume = 0.9;
+    u.rate = 1.08; u.volume = callouts.volume;
     speechSynthesis.speak(u);
   } catch { /* voix indisponible */ }
 }

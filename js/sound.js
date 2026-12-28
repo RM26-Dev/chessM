@@ -2,14 +2,15 @@
 let ctx = null, master = null;
 const buffers = {};
 let loading = null;
-export const sound = { enabled: true };
+export const sound = { enabled: true, volume: 1 };
+export const setVolume = v => { sound.volume = v; if (master) master.gain.value = .9 * v; };
 const FILES = { m1: 'sounds/move_white.wav', m2: 'sounds/move_black.wav', c1: 'sounds/capture_white.wav', c2: 'sounds/capture_black.wav' };
 
 function ac() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
     ctx = new C();
-    master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = .9 * sound.volume; master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -75,6 +76,7 @@ export function play(kind) {
       case 'lose': tone(0, 392, .3, .08); tone(.18, 330, .3, .08); tone(.36, 262, .55, .08); break;
       case 'success': tone(0, 784, .15, .08, 'triangle'); tone(.08, 1175, .3, .08, 'triangle'); break;
       case 'error': tone(0, 196, .22, .09, 'square'); tone(.12, 147, .3, .07, 'square'); break;
+      case 'pre': tone(0, 620, .05, .05, 'triangle'); break;
       case 'low': tone(0, 1000, .08, .05, 'square'); break;
       case 'notify': tone(0, 988, .15); tone(.1, 1319, .25); break;
     }

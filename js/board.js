@@ -3,20 +3,27 @@ const FILES = 'abcdefgh';
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const pieceCls = p => `pc piece ${NAMES[p.type]} ${p.color === 'w' ? 'white' : 'black'}`;
 
+// Réglages d'affichage partagés avec la vue 3D
+export const look = { coords: 'in', light3d: 1.15, contrast3d: 1, tilt: 58, skin: 'bois', hq: true, input: 'both', speed: 180 };
+
+let count = 0;
 export class Board {
   constructor(el, { onMove, coordsOut = false } = {}) {
     this.el = el; this.onMove = onMove || (() => {}); this.coordsOut = coordsOut;
     this.orientation = 'w'; this.pieces = new Map(); this.position = new Map();
     this.selected = null; this.dests = new Set(); this.interactive = null; this.legalFn = () => [];
     this.arrows = []; this.badge = null; this.hl = {};
+    this.tip = `ah${++count}`;
     el.classList.add('board');
     el.innerHTML = `<div class="coords" aria-hidden="true"></div><div class="sqs"></div><div class="pcs"></div>
-      <svg class="arrows" viewBox="0 0 8 8"><defs><marker id="ah" markerWidth="4" markerHeight="4" refX="2.05" refY="2" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L4,2 L0,4 z" fill="context-stroke"/></marker></defs><g></g></svg>
+      <svg class="arrows" viewBox="0 0 8 8"><defs><marker id="${this.tip}" markerWidth="4" markerHeight="4" refX="2.05" refY="2" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L4,2 L0,4 z" fill="context-stroke"/></marker></defs><g></g></svg>
       <div class="badge-wrap hidden"><span class="badge"></span></div><div class="ghostpc hidden"></div>
       <div class="callout hidden"><span class="co-icon"></span><span class="co-text"></span></div><div class="promo hidden"></div>`;
     this.sqs = el.querySelector('.sqs'); this.pcs = el.querySelector('.pcs');
     this.svg = el.querySelector('.arrows g'); this.badgeEl = el.querySelector('.badge-wrap'); this.promoEl = el.querySelector('.promo');
     this.ghostEl = el.querySelector('.ghostpc'); this.coEl = el.querySelector('.callout'); this.ghost = null;
+    // L'annonce s'affiche au-dessus du plateau, jamais sur les cases
+    el.closest('.frame')?.append(this.coEl);
     this.buildSquares();
     el.addEventListener('pointerdown', e => this.down(e));
     el.addEventListener('pointermove', e => this.move(e));
@@ -43,7 +50,7 @@ export class Board {
     if (!on) { this.v3?.dispose(); this.v3 = null; this.el.classList.remove('real'); this.el.closest('.frame')?.classList.remove('real-frame'); return; }
     if (this.v3 && this.v3.skin !== this.v3.skinNow()) { this.v3.dispose(); this.v3 = null; }
     if (this.v3) { this.applyHighlights(); return; }
-    const { View3D } = await import('./view3d.js?v=10');
+    const { View3D } = await import('./view3d.js?v=11');
     if (!this.want3d || this.v3) return;
     this.el.classList.add('real'); this.el.closest('.frame')?.classList.add('real-frame');
     try { this.v3 = new View3D(this); } catch (e) { this.set3d(false); throw e; }
@@ -63,17 +70,23 @@ export class Board {
   }
   place(el, sq) { const [x, y] = this.xy(sq); el.style.translate = `${x * 100}% ${y * 100}%`; }
 
+  // Coordonnées : 'in' dans les cases, 'out' dans le cadre, 'off'
+  setCoords(mode) {
+    this.coords = mode; const fr = this.el.closest('.frame'); if (fr) fr.dataset.co = mode;
+    this.buildSquares(); this.applyHighlights(); this.v3?.showCoords(mode !== 'off'); this.v3?.resize();
+  }
   buildSquares() {
+    const coordsOut = this.coords ? this.coords !== 'in' : this.coordsOut;
     let h = '';
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       const sq = this.sqAt(x, y), light = (sq.charCodeAt(0) - 97 + +sq[1] - 1) % 2 === 1;
-      const lab = this.coordsOut ? '' : `${x === 0 ? `<span class="rk">${sq[1]}</span>` : ''}${y === 7 ? `<span class="fl">${sq[0]}</span>` : ''}`;
+      const lab = coordsOut ? '' : `${x === 0 ? `<span class="rk">${sq[1]}</span>` : ''}${y === 7 ? `<span class="fl">${sq[0]}</span>` : ''}`;
       h += `<div class="sq ${light ? 'light' : 'dark'}" data-sq="${sq}">${lab}</div>`;
     }
     this.sqs.innerHTML = h;
     // Coordonnées gravées dans le cadre (hors des cases)
     const co = this.el.querySelector('.coords');
-    if (this.coordsOut) {
+    if (coordsOut && this.coords !== 'off') {
       let c = '';
       for (let i = 0; i < 8; i++) {
         const f = this.orientation === 'w' ? FILES[i] : FILES[7 - i], r = this.orientation === 'w' ? 8 - i : i + 1;
@@ -110,6 +123,7 @@ export class Board {
 
   // o: { move, reverse, lastMove, check }
   setPosition(fen, o = {}) {
+    const keep = this.keepSel && this.selected;
     const want = this.parseFen(fen);
     const m = o.move;
     let movedEl = null;
@@ -155,12 +169,16 @@ export class Board {
     else if (movedEl) movedEl.classList.add('ghost');
     this.el.classList.toggle('scenario', !!o.ghost);
     this.hl = { danger: o.danger || null, last: o.lastMove ? [o.lastMove.from, o.lastMove.to] : [], check: o.check || null };
-    this.deselect();
+    this.deselect(); this.keep = keep;
     this.applyHighlights();
   }
 
+  // Coup d'avance en attente
+  setPre(mv) { this.pre = mv; this.applyHighlights(); }
+
   applyHighlights() {
-    for (const d of Object.values(this.sqEls)) d.classList.remove('last', 'check', 'danger', 'sel', 'dest', 'cap', 'kbd', 'mk-bad', 'mk-good');
+    for (const d of Object.values(this.sqEls)) d.classList.remove('last', 'check', 'danger', 'sel', 'dest', 'cap', 'kbd', 'mk-bad', 'mk-good', 'pre');
+    if (this.pre) for (const s of [this.pre.from, this.pre.to]) this.sqEls[s]?.classList.add('pre');
     for (const k of this.marks || []) this.sqEls[k.sq]?.classList.add(`mk-${k.kind}`);
     (this.hl.last || []).forEach(s => this.sqEls[s]?.classList.add('last'));
     if (this.hl.check) this.sqEls[this.hl.check]?.classList.add('check');
@@ -168,7 +186,7 @@ export class Board {
     if (this.cursor) this.sqEls[this.cursor]?.classList.add('kbd');
     if (this.selected) {
       this.sqEls[this.selected].classList.add('sel');
-      for (const s of this.dests) this.sqEls[s].classList.add('dest', ...(this.position.has(s) ? ['cap'] : []));
+      if (!this.hideDests) for (const s of this.dests) this.sqEls[s].classList.add('dest', ...(this.position.has(s) ? ['cap'] : []));
     }
     this.v3?.highlight();
   }
@@ -176,7 +194,10 @@ export class Board {
   setInteractive(color, legalFn) {
     this.interactive = color; if (legalFn) this.legalFn = legalFn;
     if (!color) { this.deselect(); this.applyHighlights(); }
-    this.el.classList.toggle('active', !!color);
+    this.el.classList.toggle('active', !!color); this.el.classList.toggle('pre-mode', !!this.preMode);
+    // Une pièce déjà en main le reste quand l'adversaire joue
+    const k = this.keep; this.keep = null;
+    if (color && k && this.position.get(k)?.color === color) this.select(k);
   }
 
   select(sq) {
@@ -202,10 +223,12 @@ export class Board {
       else if (this.held(sq)) this.onHeld?.(this.selected);
       else if (p && p.color === this.interactive) this.select(sq);
       else { this.deselect(); this.applyHighlights(); }
-    } else if (e.key === 'Escape' && this.selected && !this.sticky && !this.touchMove) { this.deselect(); this.applyHighlights(); }
+    } else if (e.key === 'Escape' && this.pre) this.onPreClear?.();
+    else if (e.key === 'Escape' && this.selected && !this.sticky && !this.touchMove) { this.deselect(); this.applyHighlights(); }
   }
 
   down(e) {
+    if (this.pre) this.onPreClear?.();
     if (e.button > 0 || !this.promoEl.classList.contains('hidden')) return;
     if (this.v3?.hitClock(e)) { this.onClock?.(); return; }
     const sq = this.sqFromEvent(e);
@@ -221,14 +244,14 @@ export class Board {
       try { this.el.setPointerCapture(e.pointerId); } catch {}
       e.preventDefault();
     } else {
-      if (this.selected) this.onIllegal?.(this.selected, sq);
+      if (this.selected && !this.preMode) this.onIllegal?.(this.selected, sq);
       this.deselect(); this.applyHighlights();
       if (this.v3) { this.orbit = [e.clientX, e.clientY]; try { this.el.setPointerCapture(e.pointerId); } catch {} }
     }
   }
   move(e) {
     if (this.orbit) { this.v3?.orbit(e.clientX - this.orbit[0], e.clientY - this.orbit[1]); this.orbit = [e.clientX, e.clientY]; return; }
-    const d = this.drag; if (!d || !d.el) return;
+    const d = this.drag; if (!d || !d.el || look.input === 'tap') return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
     d.moved = true;
     if (this.v3) { this.v3.drag(d.sq, e); return; }
@@ -250,9 +273,10 @@ export class Board {
       } else {
         this.place(d.el, d.sq); this.v3?.settle();
         if (this.sticky || (this.touchMove && this.dests.size)) { if (sq !== d.sq) this.onHeld?.(d.sq); }
-        else if (sq !== d.sq) { if (sq) this.onIllegal?.(d.sq, sq); this.deselect(); this.applyHighlights(); }
+        else if (sq !== d.sq) { if (sq && !this.preMode) this.onIllegal?.(d.sq, sq); this.deselect(); this.applyHighlights(); }
       }
-    } else if (d.was && this.sticky) this.onHeld?.(d.sq);
+    } else if (look.input === 'drag' && !this.touchMove && !this.sticky) { this.deselect(); this.applyHighlights(); }
+    else if (d.was && this.sticky) this.onHeld?.(d.sq);
     else if (d.was && !(this.touchMove && this.dests.size)) { this.deselect(); this.applyHighlights(); }
   }
   cancelDrag() { this.orbit = null; this.v3?.settle(); const d = this.drag; this.drag = null; if (d && d.el) { d.el.classList.remove('dragging'); this.place(d.el, d.sq); } }
@@ -260,7 +284,8 @@ export class Board {
   tryMove(from, to) {
     const ms = this.legalFn(from).filter(m => m.to === to);
     if (!ms.length) return;
-    if (ms[0].promotion) {
+    if (ms[0].promotion && this.autoQueen) this.onMove({ from, to, promotion: 'q' });
+    else if (ms[0].promotion) {
       this.askPromo(ms[0].color).then(p => {
         if (p) this.onMove({ from, to, promotion: p });
         else { const el = this.pieces.get(from); if (el) this.place(el, from); this.v3?.settle(); this.deselect(); this.applyHighlights(); }
@@ -291,7 +316,7 @@ export class Board {
       const [x1, y1] = this.xy(a.from), [x2, y2] = this.xy(a.to);
       const cx1 = x1 + .5, cy1 = y1 + .5, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
       const cx2 = x2 + .5 - dx / L * .35, cy2 = y2 + .5 - dy / L * .35;
-      return `<line x1="${cx1}" y1="${cy1}" x2="${cx2}" y2="${cy2}" style="stroke:${a.color}" stroke-width=".17" stroke-linecap="round" marker-end="url(#ah)" opacity=".85"/>`;
+      return `<line x1="${cx1}" y1="${cy1}" x2="${cx2}" y2="${cy2}" style="stroke:${a.color}" stroke-width=".17" stroke-linecap="round" marker-end="url(#${this.tip})" opacity=".85"/>`;
     }).join('');
   }
 

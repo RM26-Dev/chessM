@@ -1,9 +1,9 @@
 // Univers visuels : identité, vocabulaire et jeux de pièces dessinés pour ChessM
 export const WORLDS = {
-  blocs: { label: 'Blocs', desc: 'Formes pleines, couleurs franches', moment: 'Moment', bar: '#1b2fa8', squares: ['#f1f4ff', '#9fb2f7'] },
-  ombres: { label: 'Théâtre d\'ombres', desc: 'Papier découpé, scène éclairée', moment: 'Acte', bar: '#12123a', squares: ['#ffe0a0', '#dc9440'] },
-  faience: { label: 'Faïence', desc: 'Carreaux émaillés, bleu et safran', moment: 'Moment', bar: '#17508f', squares: ['#ffffff', '#8cc3da'] },
-  carte: { label: 'Expédition', desc: 'Relief, sentiers et courbes de niveau', moment: 'Étape', bar: '#20503d', squares: ['#edf0d3', '#9dbb80'] }
+  blocs: { label: 'Blocs', desc: 'Formes pleines, couleurs franches', moment: 'Moment', bar: '#1b2fa8', squares: ['#e8edfb', '#7b92da'] },
+  ombres: { label: 'Théâtre d\'ombres', desc: 'Papier découpé, scène éclairée', moment: 'Acte', bar: '#12123a', squares: ['#f7e2b6', '#c08045'] },
+  faience: { label: 'Faïence', desc: 'Carreaux émaillés, bleu et safran', moment: 'Moment', bar: '#17508f', squares: ['#eef4f3', '#6ba3bd'] },
+  carte: { label: 'Expédition', desc: 'Relief, sentiers et courbes de niveau', moment: 'Étape', bar: '#20503d', squares: ['#f0f0d6', '#7f9e61'] }
 };
 
 const T = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
@@ -57,8 +57,21 @@ function pieceSvg(world, type, side) {
   const { s, d } = SHAPES[world][type], [fill, line, mark] = INKS[world][side], sw = INKS[world].sw[side === 'w' ? 0 : 1];
   // Expédition : la moitié droite est ombrée, comme un versant sur une carte en relief
   const relief = world === 'carte' ? `<clipPath id="r"><path d="M22.500 0H45v45H22.500z"/></clipPath><path d="${s}" fill="${side === 'w' ? '#d8d0b4' : '#5c4a33'}" clip-path="url(#r)"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><path d="${s}" fill="${fill}"/>${relief}<path d="${s}" fill="none" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round" paint-order="stroke"/><path d="${d}" fill="${mark}"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="2.6 1.4 39.8 39.8"><path d="${s}" fill="${fill}"/>${relief}<path d="${s}" fill="none" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round" paint-order="stroke"/><path d="${d}" fill="${mark}"/></svg>`;
 }
+
+// Jeu de tournoi : silhouettes classiques recadrées, à l'encre de l'univers
+const TINT = { blocs: '#14173a', ombres: '#2a1230', faience: '#102c50', carte: '#2b2417' };
+let raw = null;
+function clearCss(ink) {
+  raw ||= [...document.styleSheets].filter(s => s.href?.includes('lib/pieces.css')).flatMap(s => [...s.cssRules])
+    .map(r => [r.selectorText, atob(r.style.backgroundImage.replace(/^[^,]*,|["')]+$/g, ''))]);
+  return raw.map(([sel, svg]) => {
+    const one = svg.replace('width="45" height="45"', `viewBox="3.4 3.9 38.2 38.2" fill="${ink}"`).replaceAll('#000', ink).replaceAll('#ececec', '#ffffff');
+    return `${ON.map(o => `${o}${sel}`).join()}{background-image:url("data:image/svg+xml,${encodeURIComponent(one)}")}`;
+  }).join('\n');
+}
+const ON = ['.board ', '.capt ', '.fig'];
 
 const cache = {};
 function pieceCss(world, scope = '') {
@@ -72,7 +85,7 @@ export function applyWorld(id, pieces) {
   let st = document.getElementById('piece-set');
   if (!st) { st = document.createElement('style'); st.id = 'piece-set'; document.head.appendChild(st); }
   // Les aperçus gardent toujours les pièces de leur propre univers
-  st.textContent = (pieces === 'classic' ? '' : pieceCss(id) + '\n') + Object.keys(WORLDS).map(k => pieceCss(k, `.pv-${k} `)).join('\n');
+  st.textContent = pieceCss(id) + '\n' + (pieces === 'world' ? '' : (cache[`${pieces}${id}`] ||= clearCss(pieces === 'classic' ? '#000' : TINT[id] || TINT.blocs)) + '\n') + Object.keys(WORLDS).map(k => pieceCss(k, `.pv-${k} `)).join('\n');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', w.bar);
 }
 

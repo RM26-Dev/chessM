@@ -1,11 +1,11 @@
 // Service worker : jeu hors ligne + mise à jour automatique (réseau d'abord pour le code)
-const V = 'chessm-v10';
-const Q = '?v=10'; // même numéro que dans index.html et les imports
-const CORE = ['./', 'index.html', 'credits.html', 'css/style.css' + Q, 'css/worlds.css' + Q, 'js/worlds.js' + Q, 'js/coach.js' + Q, 'js/learn.js' + Q, 'js/postcard.js' + Q, 'js/view3d.js' + Q, 'lib/three.module.min.js', 'img/contours.svg', 'lib/pieces.css', 'lib/chess.js', 'lib/peerjs.min.js',
+const V = 'chessm-v11';
+const Q = '?v=11'; // même numéro que dans index.html et les imports
+const CORE = ['./', 'index.html', 'credits.html', 'css/style.css' + Q, 'css/worlds.css' + Q, 'js/worlds.js' + Q, 'js/settings.js' + Q, 'js/premove.js' + Q, 'js/coach.js' + Q, 'js/learn.js' + Q, 'js/postcard.js' + Q, 'js/view3d.js' + Q, 'lib/three.module.min.js', 'img/contours.svg', 'lib/pieces.css', 'lib/chess.js', 'lib/peerjs.min.js',
   'lib/stockfish-18-lite-single.js', 'lib/stockfish-18-lite-single.wasm', 'js/app.js' + Q, 'js/board.js' + Q, 'js/engine.js' + Q,
   'js/analysis.js' + Q, 'js/ui.js' + Q, 'icons/sprite.svg', 'js/callout.js' + Q, 'fonts/figtree-var.woff2', 'fonts/unbounded-800.woff2', 'fonts/yeseva-one-400.woff2', 'fonts/lemonada-700.woff2', 'fonts/barlow-condensed-700.woff2', 'js/sound.js' + Q, 'js/online.js' + Q, 'js/rating.js' + Q, 'js/fx.js' + Q, 'js/puzzles.js' + Q, 'data/puzzles.json',
   'sounds/move_white.wav', 'sounds/move_black.wav', 'sounds/capture_white.wav', 'sounds/capture_black.wav',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));

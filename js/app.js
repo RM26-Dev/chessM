@@ -1,17 +1,19 @@
 import { Chess } from '../lib/chess.js';
-import { Board } from './board.js?v=10';
-import { Engine, botMove } from './engine.js?v=10';
-import { analyseGame, evalPosition, classifyMove, CLASSES, evalText } from './analysis.js?v=10';
-import { play, sound, unlockAudio } from './sound.js?v=10';
-import { Online } from './online.js?v=10';
-import { CATS, catOf, newRating, update as glicko, shown, placed, PLACEMENT } from './rating.js?v=10';
-import { confetti, shake } from './fx.js?v=10';
-import { createPuzzles, currentStreak } from './puzzles.js?v=10';
-import { detect, speak, callouts } from './callout.js?v=10';
-import { ic, pieceImg } from './ui.js?v=10';
-import { WORLDS, applyWorld, worldPreview } from './worlds.js?v=10';
-import { createLearn, noteErrors } from './learn.js?v=10';
-import { LEVELS, levelOf, explain, sayMove, standing, summary, exposed, warning, hintText, whyNot } from './coach.js?v=10';
+import { Board, look } from './board.js?v=11';
+import { Engine, botMove } from './engine.js?v=11';
+import { analyseGame, evalPosition, classifyMove, CLASSES, evalText } from './analysis.js?v=11';
+import { play, setVolume, sound, unlockAudio } from './sound.js?v=11';
+import { Online } from './online.js?v=11';
+import { CATS, catOf, newRating, update as glicko, shown, placed, PLACEMENT } from './rating.js?v=11';
+import { confetti, shake } from './fx.js?v=11';
+import { createPuzzles, currentStreak } from './puzzles.js?v=11';
+import { detect, speak, callouts } from './callout.js?v=11';
+import { ic, pieceImg } from './ui.js?v=11';
+import { preMoves } from './premove.js?v=11';
+import { createSettings, DEFAULTS } from './settings.js?v=11';
+import { WORLDS, applyWorld, worldPreview } from './worlds.js?v=11';
+import { createLearn, noteErrors } from './learn.js?v=11';
+import { LEVELS, levelOf, explain, sayMove, standing, summary, exposed, warning, hintText, whyNot } from './coach.js?v=11';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,8 +44,6 @@ const COLORS = [{ id: 'w', label: `${pieceImg('k', 'w')} Blancs` }, { id: 'r', l
 const BOT_PIECE = ['p', 'p', 'n', 'n', 'b', 'r', 'q', 'q', 'k'];
 const medal = i => `<span class="medal">${pieceImg(BOT_PIECE[i], 'w')}</span>`;
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
-const THEMES = [['auto', 'De l\'univers'], ['bronze', 'Bronze', '#e9dcc3', '#a88a62'], ['bois', 'Noyer', '#f0d9b5', '#946f51'], ['nuit', 'Nuit', '#cfcbc1', '#56606f'], ['marbre', 'Marbre', '#ebe8e1', '#a19c92'], ['vert', 'Jade', '#eeeed2', '#6f8f5c'], ['bleu', 'Ardoise', '#dee3e6', '#788fa0'], ['rubis', 'Rubis', '#f1e2de', '#a4535b']];
-const ACCENTS = [['Laiton', '#b8975a'], ['Or', '#d4af37'], ['Champagne', '#e8cf9a'], ['Rubis', '#e0245e'], ['Grenat', '#b4233c'], ['Émeraude', '#2fbf71'], ['Saphir', '#3b82f6'], ['Améthyste', '#9b6bdf'], ['Cuivre', '#c8784a'], ['Platine', '#cfd6de']];
 
 const store = (() => {
   const KEY = 'echecs.v1';
@@ -58,7 +58,9 @@ const store = (() => {
   for (const k of Object.keys(CATS)) d.ratings[k] ||= newRating(1000);
   d.daily ||= { last: null, streak: 0, best: 0, done: {} };
   d.best ||= {};
-  d.prefs = { accent: 'auto', anim: true, fx: true, voice: true, callouts: true, pieces: 'world', expert: false, coach: false, v3d: false, irl: false, ...(d.prefs || {}) };
+  // Avant la version 11, les pièces suivaient l'univers : tout le monde passe au jeu de tournoi, plus lisible
+  if (d.prefs && !d.prefs.v11) { if (d.prefs.pieces === 'world') delete d.prefs.pieces; if (d.prefs.callouts === false) d.prefs.notice = false; }
+  d.prefs = { ...DEFAULTS, coach: false, v3d: false, irl: false, ...(d.prefs || {}), v11: true };
   if (!WORLDS[d.prefs.world]) { // passage aux univers : les anciens réglages par défaut suivent l'univers choisi
     d.prefs.world = 'blocs';
     if (d.theme === 'bronze') d.theme = 'auto';
@@ -71,7 +73,7 @@ sound.enabled = store.d.sound;
 
 const engine = new Engine();
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const board = new Board($('#board'), { onMove: mv => { if (G?.retry) tryBetter(mv); else if (canPlay()) userMove(mv); }, coordsOut: true });
+const board = new Board($('#board'), { onMove: mv => { if (G?.retry) tryBetter(mv); else if (canPlay()) userMove(mv); else if (canPre()) prepare(mv); }, coordsOut: true });
 let G = null;        // partie en cours
 let online = null;   // connexion ami
 let hostLink = '';
@@ -88,6 +90,8 @@ function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
 }
+// Question posée pendant la partie, sans recouvrir l'échiquier
+function ask(html) { const a = $('#ask'); a.innerHTML = html; a.classList.toggle('hidden', !html); }
 let lastFocus = null;
 function modal(html) {
   if ($('#modal').classList.contains('hidden')) lastFocus = document.activeElement;
@@ -96,7 +100,7 @@ function modal(html) {
 }
 function closeModal() {
   if ($('#modal').classList.contains('hidden')) return;
-  $('#modal').classList.add('hidden');
+  $('#modal').classList.add('hidden'); settings.closed();
   try { lastFocus?.focus?.({ preventScroll: true }); } catch {}
 }
 const modalDismissable = () => G?.over || puzzles.active || !!$('#modalBox .settings-modal');
@@ -116,13 +120,14 @@ const accent = () => cssVar('--acc-txt');
 async function apply3d() {
   const lesson = document.body.dataset.screen === 'learn' && learn.state?.real, on = lesson ? learn.real && !apply3d.off : store.d.prefs.v3d, cur = { game: board, puzzle: puzzles.board, learn: learn.board }[document.body.dataset.screen];
   for (const b of [board, puzzles.board, learn.board]) if (b !== cur || !on) b.set3d(false);
+  board.v3?.setClock(sceneClock());
   $('#btn3d').setAttribute('aria-pressed', store.d.prefs.v3d); renderCamera();
   if (!on || !cur) return;
   try { await cur.set3d(true); }
   catch (e) { console.error(e); apply3d.off = true; store.d.prefs.v3d = false; store.save(); apply3d(); toast('La vue 3D n\'est pas disponible sur cet appareil.'); }
 }
 function renderCamera() {
-  const b = document.querySelector('.view-btn'); b.classList.toggle('hidden', !store.d.prefs.v3d); b.textContent = board.topView ? 'Vue assise' : 'Vue de dessus';
+  const b = document.querySelector('.view-btn'); document.querySelectorAll('.view-btn').forEach(x => x.classList.toggle('hidden', !store.d.prefs.v3d)); b.textContent = board.topView ? 'Vue assise' : 'Vue de dessus';
 }
 function applyTheme() {
   const P = store.d.prefs, b = document.body, st = document.documentElement.style;
@@ -134,12 +139,19 @@ function applyTheme() {
     st.setProperty('--acc', P.accent);
     st.setProperty('--acc-ink', (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.5 ? '#14101c' : '#ffffff');
   }
+  if (store.d.theme === 'perso') { b.style.setProperty('--light', P.lite); b.style.setProperty('--dark', P.dark); } else { b.style.removeProperty('--light'); b.style.removeProperty('--dark'); }
+  const mv = { fast: 90, normal: 180, slow: 340 }[P.speed] || 180;
+  for (const [k, v] of [['--sqb', P.sqb / 100], ['--sqc', P.sqc / 100], ['--ps', `${P.psize}%`], ['--zoom', P.bsize / 100], ['--mv', `${mv}ms`]]) st.setProperty(k, v);
+  Object.assign(look, { light3d: P.light3d / 100, contrast3d: P.contrast3d / 100, tilt: P.tilt, skin: P.skin3d, hq: P.hq, input: P.input, speed: P.anim ? mv : 0 });
+  b.classList.toggle('deco', P.deco); b.classList.toggle('no-last', !P.showLast);
+  for (const x of [board, puzzles.board]) { if (x.coords !== P.coords) x.setCoords(P.coords); x.hideDests = !P.dests; x.v3?.tune(); }
+  board.autoQueen = P.queen; setVolume(P.volume / 100); callouts.volume = P.vvol / 100;
   b.classList.toggle('no-anim', !P.anim); b.classList.toggle('no-fx', !P.fx);
-  sound.enabled = store.d.sound; callouts.voice = P.voice; callouts.visual = P.callouts;
+  sound.enabled = store.d.sound; callouts.voice = P.voice;
 }
 function announce(m, chess, bd) {
   const co = detect(m, chess); if (!co) return;
-  if (store.d.prefs.callouts) bd.callout(co.text, co.icon);
+  if (store.d.prefs.notice) bd.callout(co.text, co.icon);
   speak(co.say);
   srSay(co.text);
 }
@@ -156,7 +168,9 @@ board.scene = true;
 board.onClock = () => pressClock();
 board.on3d = () => board.v3.setClock(sceneClock());
 board.onHeld = sq => { G.slips = (G.slips || 0) + 1; toast(`Pièce touchée, pièce jouée : tu dois jouer celle en ${sq}.`); };
-board.onIllegal = (a, b) => toast(whyNot(G.retry ? G.retry.base : G.chess.fen(), a, b), 3200);
+board.keepSel = true;
+board.onPreClear = () => { if (G?.pre) { G.pre = null; board.setPre(null); board.setGhost(null); } };
+board.onIllegal = (a, b) => store.d.prefs.why && !(G.tc.base && G.tc.base <= 300 && !G.over) && toast(whyNot(G.retry ? G.retry.base : G.chess.fen(), a, b), 3200);
 
 // ---------- Accueil ----------
 function renderHome() {
@@ -313,6 +327,19 @@ function canPlay() {
   return G && !G.over && G.viewPly === G.chess.history().length && G.chess.turn() === G.myColor && (G.mode !== 'online' || G.connected);
 }
 
+// Coup d'avance : gardé jusqu'à la réponse de l'adversaire, puis joué s'il est encore légal
+function canPre() {
+  return G && !G.over && store.d.prefs.premove && !G.irl && !G.coached && !G.scn && G.viewPly === G.chess.history().length && G.chess.turn() !== G.myColor && (G.mode !== 'online' || G.connected);
+}
+function prepare(mv) {
+  G.pre = mv; board.resettle(); board.setPre(mv); board.setGhost(mv); play('pre');
+}
+function firePre(mv) {
+  const g = G, ply = G.chess.history().length, ok = G.chess.moves({ square: mv.from, verbose: true }).some(m => m.to === mv.to);
+  if (!ok) { play('low'); return; }
+  setTimeout(() => { if (G === g && canPlay() && G.chess.history().length === ply) playMove({ promotion: 'q', ...mv }); }, 30);
+}
+
 // Filet de sécurité : avec le coach, une gaffe évidente demande confirmation
 async function userMove(mv) {
   const g = G, fen = G.chess.fen(), uci = mv.from + mv.to + (mv.promotion || ''), w = G.coached && warning(fen, mv);
@@ -380,7 +407,8 @@ function playMove(mv, remote = false) {
     if (G.clockRunning) { G.clock[m.color] -= now - G.lastTick; if (!G.pending) G.clock[m.color] += G.tc.inc * 1000; }
     G.clockRunning = true; G.lastTick = now;
   }
-  const prev = G.viewPly, ply = G.chess.history().length;
+  const prev = G.viewPly, ply = G.chess.history().length, pre = m.color !== G.myColor && G.pre;
+  if (pre) { G.pre = null; board.setPre(null); }
   G.viewPly = ply;
   play(G.chess.inCheck() ? 'check' : m.captured ? 'capture' : /[kq]/.test(m.flags) ? 'castle' : 'move');
   if (G.mode === 'online' && !remote) online?.send({ t: 'move', uci: m.lan, clock: G.clock });
@@ -388,7 +416,9 @@ function playMove(mv, remote = false) {
   render(prev === ply - 1 ? { move: m } : {});
   if (!G.irl) announce(m, G.chess, board);
   saveGame();
-  if (!checkEnd() && G.mode === 'bot' && G.chess.turn() !== G.myColor && !G.pending) scheduleBot();
+  if (checkEnd()) return true;
+  if (pre) firePre(pre);
+  if (G.mode === 'bot' && G.chess.turn() !== G.myColor && !G.pending) scheduleBot();
   return true;
 }
 
@@ -433,6 +463,7 @@ function timeout(color) {
 // result: 'w' | 'b' | 'draw' | 'none'
 function endGame(result, reason) {
   if (!G || G.over) return;
+  G.pre = null; board.setPre(null); ask('');
   G.over = true; G.result = result; G.reason = reason; G.thinking = false; G.pending = false; if (G.mode === 'bot') dropSaved();
   if (G.rated && result !== 'none') {
     const d = store.d, score = result === 'draw' ? 0.5 : result === G.myColor ? 1 : 0;
@@ -487,7 +518,7 @@ function render(o = {}) {
   const last = R ? R.move : S ? (S.i > 0 ? S.moves[S.i - 1] : (S.basePly > 0 ? h[S.basePly - 1] : null)) : (p > 0 ? h[p - 1] : null);
   board.setPosition(fen, { move: o.move, reverse: o.reverse, lastMove: last, check, ghost: !!S, danger: X?.danger });
   if (R) board.setInteractive(R.state === 'try' ? G.myColor : null, sq => new Chess(R.base).moves({ square: sq, verbose: true }));
-  else board.setInteractive(!S && canPlay() ? G.myColor : null, sq => G.chess.moves({ square: sq, verbose: true }));
+  else { const pre = board.preMode = canPre(); board.setInteractive(pre || (!S && canPlay()) ? G.myColor : null, sq => (pre ? preMoves(G.chess, sq, store.d.prefs.retake) : G.chess.moves({ square: sq, verbose: true }))); }
   // Analyse : badge, flèche + pièce fantôme du meilleur coup
   const A = G.analysis;
   board.setGhost(null); board.setBadge(null); board.setArrows([]); board.setMarks(coachMarks());
@@ -506,6 +537,7 @@ function render(o = {}) {
     }
     board.setArrows(arrows);
   }
+  if (G.pre && p === h.length) { board.setPre(G.pre); board.setGhost(G.pre); } else board.setPre(null);
   renderEvalBar();
   renderBars();
   renderMoves();
@@ -548,7 +580,7 @@ function capturedHtml(color, cnt) {
 }
 
 function sceneClock() {
-  if (!G || G.over || !(G.tc.base || G.irl)) return null;
+  if (!G || G.over || !(G.tc.base || G.irl) || !(G.irl || store.d.prefs.decor)) return null;
   const t = c => (G.tc.base ? fmtClock(G.clock[c]) : 'libre');
   return { me: t(G.myColor), opp: t(other(G.myColor)), name: G.opp.name, on: clockSide() === G.myColor, press: G.pending };
 }
@@ -738,7 +770,7 @@ async function makePostcard() {
   const m = h[top], x = coachAt(top + 1), who = m.color === G.myColor;
   toast('Création de la carte…');
   try {
-    const { sharePostcard } = await import('./postcard.js?v=10');
+    const { sharePostcard } = await import('./postcard.js?v=11');
     const r = await sharePostcard({ fen: m.after, flip: board.orientation === 'b', from: m.from, to: m.to, title: won ? 'Victoire' : G.result === 'draw' ? 'Partie nulle' : 'Belle bataille',
       text: `Coup ${Math.floor(top / 2) + 1} : ${who ? x.what.replace(/^Ton /, 'mon ').replace(/^Ta /, 'ma ').replace(/^Tu mets ton/, 'je mets mon') : x.what[0].toLowerCase() + x.what.slice(1)}${m.san.endsWith('#') ? ', échec et mat' : ''}.`, foot: `${store.d.name} contre ${G.opp.name}, ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` });
     if (r === 'saved') toast('Carte postale enregistrée dans tes téléchargements.');
@@ -911,8 +943,7 @@ function onData(d) {
     case 'draw-offer':
       if (!G || G.over) return;
       play('notify');
-      modal(`<h2>Proposition de nulle</h2><p class="muted">${esc(G.opp.name)} propose la nulle.</p>
-        <div class="btn-col"><button class="btn primary" data-act="drawYes">Accepter</button><button class="btn" data-act="drawNo">Refuser</button></div>`);
+      ask(`<span>${esc(G.opp.name)} propose la nulle</span><button class="btn sm primary" data-act="drawYes">Accepter</button><button class="btn sm" data-act="drawNo">Refuser</button>`);
       break;
     case 'draw-yes': if (G && !G.over) endGame('draw', 'par accord mutuel'); break;
     case 'draw-no': toast('Nulle refusée'); break;
@@ -992,7 +1023,7 @@ function goHome(fromPop = false) {
     modal('<h2>Quitter la partie ?</h2><p>Ton ami sera déclaré gagnant.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="quitYes">Quitter</button></div>');
     return false;
   }
-  closeOnline(); closeModal(); puzzles.close(); learn.close();
+  closeOnline(); closeModal(); puzzles.close(); learn.close(); ask('');
   G = null;
   document.body.classList.remove('reviewing', 'irl');
   if (location.hash) history.replaceState(history.state, '', location.pathname);
@@ -1005,7 +1036,7 @@ window.addEventListener('popstate', () => {
 });
 function resign(force) {
   if (!G || G.over) return;
-  if (!force) { modal('<h2>Abandonner ?</h2><p>La partie sera perdue, mais tu pourras la revoir.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="resignYes">Abandonner</button></div>'); return; }
+  if (!force && store.d.prefs.askResign) { modal('<h2>Abandonner ?</h2><p>La partie sera perdue, mais tu pourras la revoir.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="resignYes">Abandonner</button></div>'); return; }
   if (G.mode === 'online') online?.send({ t: 'resign' });
   endGame(other(G.myColor), 'par abandon');
 }
@@ -1033,11 +1064,11 @@ const ACT = {
   toggleSound: () => { store.d.sound = sound.enabled = !store.d.sound; store.save(); renderHome(); },
   tc: b => { store.d.tc = b.dataset.v; store.save(); renderHome(); },
   color: b => { store.d.color = b.dataset.v; store.save(); renderHome(); },
-  world: b => { store.d.prefs.world = b.dataset.v; store.save(); applyTheme(); renderHome(); if ($('#modalBox .settings-modal') && !$('#modal').classList.contains('hidden')) openSettings(); if (G) render(); },
-  pieces: b => { store.d.prefs.pieces = b.dataset.v; store.save(); applyTheme(); openSettings(); },
+  world: b => { store.d.prefs.world = b.dataset.v; store.save(); applyTheme(); apply3d(); renderHome(); settings.refresh(); if (G) render(); },
   expert: () => { store.d.prefs.expert = !store.d.prefs.expert; store.save(); if (G) render(); },
   mode: b => { const P = store.d.prefs, k = b.dataset.v; P[k] = !P[k]; if (P[k] && k === 'coach') P.irl = false; if (P[k] && k === 'irl') { P.coach = false; P.v3d = true; if (store.d.tc === '0') { store.d.tc = '10+0'; toast('Temps réglé sur 10 minutes chacun.'); } } store.save(); renderHome(); },
   v3d: () => { store.d.prefs.v3d = !store.d.prefs.v3d; store.save(); apply3d(); },
+  tuneView: () => settings.open('v3d'),
   press: pressClock, resume: resumeGame, forget: () => { dropSaved(); renderHome(); },
   rethink: () => { closeModal(); G.risky = null; render(); },
   riskIt: () => { const mv = G?.risky; closeModal(); G.risky = null; if (mv && canPlay()) playMove(mv); },
@@ -1047,9 +1078,8 @@ const ACT = {
   retry: () => startRetry(),
   retryAgain: () => startRetry(),
   retryStop: () => { if (G) { G.retry = null; render(); } },
-  theme: b => { store.d.theme = b.dataset.v; store.save(); applyTheme(); openSettings(); },
-  accent: b => { store.d.prefs.accent = b.dataset.v; store.save(); applyTheme(); openSettings(); },
-  settings: () => openSettings(),
+  settings: () => settings.open(), setTab: b => settings.tab(b.dataset.v), setPref: b => settings.pick(b.dataset.k, b.dataset.v), resetPrefs: () => settings.reset(),
+  theme: b => settings.theme(b.dataset.v), tryVoice: () => { play('capture'); setTimeout(() => speak('Échec et mat !'), 350); },
   scnAlt: () => startScenario('alt'),
   scnNext: () => startScenario('next'),
   scnToggle: () => { const S = G?.scn; if (!S) return; if (S.playing) { S.playing = false; clearTimeout(S.timer); renderReview(); } else playScenario(); },
@@ -1072,8 +1102,8 @@ const ACT = {
   camera: () => { board.setView(!board.topView); renderCamera(); }, lessonView: () => learn.view(), turnBoard: () => learn.turnBoard(), turnOk: () => learn.turnOk(),
   abort: () => { if (G && !G.over) { G.over = true; dropSaved(); goHome(); } },
   draw: () => { if (G && !G.over && G.connected) { online.send({ t: 'draw-offer' }); toast('Nulle proposée'); } },
-  drawYes: () => { closeModal(); online?.send({ t: 'draw-yes' }); endGame('draw', 'par accord mutuel'); },
-  drawNo: () => { closeModal(); online?.send({ t: 'draw-no' }); },
+  drawYes: () => { ask(''); online?.send({ t: 'draw-yes' }); endGame('draw', 'par accord mutuel'); },
+  drawNo: () => { ask(''); online?.send({ t: 'draw-no' }); },
   rematch,
   rematchYes: () => { closeModal(); online?.send({ t: 'rematch-yes' }); if (online?.isHost && G) hostStart(other(G.myColor), G.opp.name); },
   rematchNo: () => { closeModal(); online?.send({ t: 'rematch-no' }); },
@@ -1104,40 +1134,6 @@ document.addEventListener('keydown', e => {
 $('#nameInput').addEventListener('change', e => { store.d.name = cleanName(e.target.value); store.save(); renderHome(); });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && modalDismissable()) closeModal(); });
 
-function openSettings() {
-  const P = store.d.prefs, d = store.d;
-  const tog = (k, label, desc, val) => `<label class="tog"><input type="checkbox" data-pref="${k}" ${val ? 'checked' : ''}><span class="knob"></span><span class="tl"><b>${label}</b><small>${desc}</small></span></label>`;
-  const top = $('#modalBox .settings-modal') && !$('#modal').classList.contains('hidden') ? $('#modalBox').scrollTop : 0;
-  modal(`<div class="settings-modal"><h2>Paramètres</h2>
-    <h3>Univers</h3><div class="world-row">${worldButtons()}</div>
-    <h3>Pièces</h3>
-    <div class="chips">${[['world', 'De l\'univers'], ['classic', 'Classiques']].map(([k, l]) => `<button class="chip-btn ${P.pieces === k ? 'on' : ''}" data-act="pieces" data-v="${k}">${l}</button>`).join('')}</div>
-    <h3>Cases du plateau</h3>
-    <div class="chips">${THEMES.map(([k, l, a, b]) => `<button class="chip-btn ${d.theme === k ? 'on' : ''}" data-act="theme" data-v="${k}">${a ? `<i class="sw" style="--a:${a};--b:${b}"></i>` : ''}${l}</button>`).join('')}</div>
-    <h3>Couleur des boutons</h3>
-    <div class="swatches"><button class="swatch auto ${P.accent === 'auto' ? 'on' : ''}" data-act="accent" data-v="auto">De l'univers</button>${ACCENTS.map(([n, c]) => `<button class="swatch ${P.accent.toLowerCase() === c ? 'on' : ''}" data-act="accent" data-v="${c}" title="${n}" aria-label="${n}" style="--c:${c}"></button>`).join('')}
-      <label class="swatch custom ${P.accent === 'auto' || ACCENTS.some(a => a[1] === P.accent.toLowerCase()) ? '' : 'on'}" title="Couleur libre"><input type="color" id="accentPick" value="${P.accent === 'auto' ? cssVar('--acc') : P.accent}" aria-label="Couleur libre"></label></div>
-    <h3>Vue</h3>
-    ${tog('v3d', 'Plateau réel', 'En 3D. Glisse à côté des pièces pour tourner autour', P.v3d)}
-    <h3>Analyse</h3>
-    ${tog('expert', 'Détails techniques', 'Notation, évaluation chiffrée et précision', P.expert)}
-    <h3>Son et voix</h3>
-    ${tog('sound', 'Effets sonores', 'Bruit des pièces et jingles', d.sound)}
-    ${tog('voice', 'Voix', '« Échec ! », « En passant ! »…', P.voice)}
-    ${tog('callouts', 'Annonces à l\'écran', 'Texte animé sur l\'échiquier', P.callouts)}
-    <h3>Animations</h3>
-    ${tog('anim', 'Animations des pièces', 'Glissement et rebond', P.anim)}
-    ${tog('fx', 'Effets visuels', 'Confettis et secousses', P.fx)}
-    <button class="btn primary wide" data-act="closeModal">Terminé</button></div>`);
-  $('#modalBox').scrollTop = top;
-  $('#accentPick').addEventListener('input', e => { P.accent = e.target.value; store.save(); applyTheme(); });
-  $('#accentPick').addEventListener('change', () => openSettings());
-  $('#modalBox').querySelectorAll('[data-pref]').forEach(i => i.addEventListener('change', () => {
-    if (i.dataset.pref === 'sound') store.d.sound = i.checked; else P[i.dataset.pref] = i.checked;
-    store.save(); applyTheme(); renderHome(); apply3d(); if (G) render();
-    if (i.dataset.pref === 'voice' && i.checked) speak('Voix activée');
-  }));
-}
 window.addEventListener('resize', () => { if (G?.analysis) drawGraph(); drawSpark(); });
 window.addEventListener('hashchange', joinFromHash);
 window.addEventListener('pagehide', () => { saveGame(); closeOnline(); });
@@ -1155,10 +1151,11 @@ setInterval(() => {
       timeout(t);
     }
   }
-  if (t === G.myColor && G.clock[t] < 10000 && now - lastLow > 1000 && G.clock[t] > 0) { lastLow = now; play('low'); }
+  if (store.d.prefs.low && t === G.myColor && G.clock[t] < 10000 && now - lastLow > 1000 && G.clock[t] > 0) { lastLow = now; play('low'); }
   renderClocks();
 }, 100);
 
+const settings = createSettings({ $, store, modal, cssVar, onChange: k => { applyTheme(); renderHome(); apply3d(); if (G) render(); }, onCheck: (k, on) => { if (k === 'voice' && on) speak('Voix activée'); } });
 const learn = createLearn({ $, store, engine, showScreen, engineError, refresh3d: () => apply3d(), toast });
 const puzzles = createPuzzles({ $, store, toast, showScreen, modal, onChange: () => renderHome() });
 
@@ -1178,7 +1175,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 renderInstall();
 
-if (location.search.includes('debug')) window.__dbg = { get G() { return G; }, get PZ() { return puzzles.state; }, get L() { return learn.state; }, get board() { return board; } };
+if (location.search.includes('debug')) window.__dbg = { get G() { return G; }, get PZ() { return puzzles.state; }, get L() { return learn.state; }, get board() { return board; }, reply: (from, to) => playMove({ from, to, promotion: 'q' }) };
 
 applyTheme();
 renderHome();

@@ -1,5 +1,6 @@
 // Vue réelle : plateau en bois et pièces tournées, vus depuis la chaise du joueur
 import * as T from '../lib/three.module.min.js';
+import { look } from './board.js?v=11';
 
 const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 const FILES = 'abcdefgh';
@@ -22,6 +23,8 @@ const SKIN = {
   blocs: [['#f1ead9', '#cfc3a8'], ['#1d2350', '#0b0e26'], ['#14173a', '#0a0c22']], ombres: [['#f0cf94', '#b98240'], ['#34204c', '#160a24'], ['#4a2a1c', '#1f0f0a']],
   faience: [['#f6f3ea', '#cfd6d6'], ['#1b4c86', '#0c2a50'], ['#17508f', '#0d3260']], carte: [['#e9d6a6', '#a98a50'], ['#4b3a27', '#1f170e'], ['#5a4427', '#2c2010']]
 };
+// Les pièces « bois » et « noir et blanc » restent lisibles dans tous les univers
+const PLAIN = { bois: [['#f7e6c4', '#d9b67c'], ['#5b3a28', '#3a2217']], net: [['#ffffff', '#e4e4e0'], ['#34363c', '#202227']] };
 // Table assortie à l'univers
 const TABLE = { blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'] };
 
@@ -39,10 +42,10 @@ function wood(a, b, seed, rep = 1) {
 }
 
 let shared = null, sharedKey = '';
-const skinKey = () => `${document.documentElement.dataset.world}|${css('--light')}|${css('--dark')}`;
+const skinKey = () => `${document.documentElement.dataset.world}|${css('--light')}|${css('--dark')}|${look.skin}|${look.hq}`;
 function assets() {
   if (shared && sharedKey === skinKey()) return shared;
-  sharedKey = skinKey(); const skin = SKIN[document.documentElement.dataset.world] || SKIN.blocs, shade = (c, k) => `#${new T.Color(c).multiplyScalar(k).getHexString()}`;
+  sharedKey = skinKey(); const own = SKIN[document.documentElement.dataset.world] || SKIN.blocs, skin = PLAIN[look.skin] ? [...PLAIN[look.skin], own[2]] : own, shade = (c, k) => `#${new T.Color(c).multiplyScalar(k).getHexString()}`;
   const geo = {};
   for (const k in PROFILE) geo[k] = [new T.LatheGeometry(PROFILE[k].map(p => new T.Vector2(...p)), 40)];
   const sh = new T.Shape(new T.CatmullRomCurve3(HORSE.map(p => new T.Vector3(...p, 0)), false, 'centripetal').getPoints(90).map(p => new T.Vector2(p.x, p.y)));
@@ -61,7 +64,7 @@ function assets() {
     w: new T.MeshPhysicalMaterial({ map: wood(...skin[0], 11), roughness: .42, clearcoat: .45, clearcoatRoughness: .3 }),
     b: new T.MeshPhysicalMaterial({ map: wood(...skin[1], 23), roughness: .36, clearcoat: .55, clearcoatRoughness: .25 })
   };
-  return (shared = { geo, eye, mat, light: [3, 5, 9].map(s => wood(css('--light'), shade(css('--light'), .72), s * 91)), dark: [2, 7, 8].map(s => wood(shade(css('--dark'), .5), shade(css('--dark'), .3), s * 77)), rim: wood(...skin[2], 41, 1) });
+  return (shared = { geo, eye, mat, light: [3, 5, 9].map(s => wood(shade(css('--light'), .9), shade(css('--light'), .8), s * 91)), dark: [2, 7, 8].map(s => wood(shade(css('--dark'), .66), shade(css('--dark'), .54), s * 77)), rim: wood(...skin[2], 41, 1) });
 }
 
 export class View3D {
@@ -69,23 +72,25 @@ export class View3D {
     this.b = board; this.map = new Map(); this.anims = new Set(); this.az = 0; this.el = 1.02;
     const cv = this.cv = document.createElement('canvas'); cv.className = 'c3d'; board.el.prepend(cv);
     this.gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
-    this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFSoftShadowMap;
-    this.gl.toneMapping = T.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.12;
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(33, 1, .1, 60);
+    this.gl.shadowMap.enabled = look.hq; this.gl.shadowMap.type = T.PCFSoftShadowMap;
+    this.gl.toneMapping = T.NeutralToneMapping;
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(24, 1, .1, 90);
     this.ray = new T.Raycaster(); this.floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
-    this.skin = skinKey(); this.build();
+    this.skin = skinKey(); this.build(); this.tune(false);
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(cv);
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); board.set3d(false); board.onLost3d?.(); });
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (board.v3 !== this) return; board.set3d(false); board.onLost3d?.(); });
   }
   build() {
     const A = this.A = assets(), S = this.scene;
     // Éclairage doux de pièce : quelques panneaux lumineux servent de reflets
-    const env = new T.Scene(); env.background = new T.Color('#5d564e');
+    const env = new T.Scene(); env.background = new T.Color('#8b857c');
     for (const [x, y, z, w, h, k] of [[0, 9, 0, 9, 9, 5], [-9, 4, 2, 5, 6, 3], [8, 5, -5, 5, 5, 2]]) {
       const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k * .95, k * .86), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
     }
-    const pm = new T.PMREMGenerator(this.gl); S.environment = pm.fromScene(env, .03).texture; S.environmentIntensity = .55; pm.dispose();
-    const sun = new T.DirectionalLight('#fff1da', 2.3); sun.position.set(-5, 10, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    const pm = new T.PMREMGenerator(this.gl); S.environment = pm.fromScene(env, .03).texture; S.environmentIntensity = .5; pm.dispose();
+    // Lumière douce de face : le devant des pièces sombres se détache des cases
+    const face = this.face3 = new T.DirectionalLight('#ffffff', .8); face.position.set(1, 5, 10); S.add(face);
+    const sun = new T.DirectionalLight('#fff6e8', 1.7); sun.position.set(-5, 10, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 24 }); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; S.add(sun);
     this.root = new T.Group(); S.add(this.root);
     const rim = new T.Mesh(new T.BoxGeometry(9.1, .42, 9.1), new T.MeshPhysicalMaterial({ map: A.rim, roughness: .45, clearcoat: .4 })); rim.position.y = -.225; rim.receiveShadow = rim.castShadow = true; this.root.add(rim);
@@ -95,7 +100,7 @@ export class View3D {
     }
     const tint = TABLE[document.documentElement.dataset.world] || TABLE.blocs;
     const table = new T.Mesh(new T.PlaneGeometry(90, 90).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: wood(...tint, 19, 20), roughness: 1, envMapIntensity: .3 })); table.position.y = -.44; table.receiveShadow = true; S.add(table);
-    S.background = new T.Color(tint[1]); S.fog = new T.Fog(tint[1], 26, 60);
+    S.background = new T.Color(tint[1]); 
     this.props = new T.Group(); S.add(this.props); this.taken = new T.Group(); this.props.add(this.taken);
     if (this.b.scene) this.buildClock();
     this.coords = new T.Group(); this.root.add(this.coords);
@@ -114,7 +119,7 @@ export class View3D {
   setClock(c) {
     if (!this.clock) return;
     const sig = c ? Object.values(c).join() : ''; if (sig === this.clockSig) return; this.clockSig = sig;
-    if (this.clock.visible !== !!c) { this.clock.visible = !!c; this.camera(); }
+    if (this.clock.visible !== !!c) { this.clock.visible = !!c; this.camera(); this.takenSig = null; this.lay(this.b.position); }
     if (!c) { this.draw(); return; }
     const x = this.face.getContext('2d'), acc = css('--acc'), ink = css('--acc-ink');
     x.fillStyle = '#23201f'; x.fillRect(0, 0, 660, 200); x.textAlign = 'center';
@@ -130,6 +135,7 @@ export class View3D {
   // Pièces prises, rangées au bord de la table
   lay(want) {
     if (!this.b.scene) return;
+    if (!this.clock?.visible) { this.taken.clear(); this.takenSig = null; return; }
     const n = {}; for (const p of want.values()) n[p.color + p.type] = (n[p.color + p.type] || 0) + 1;
     const sig = JSON.stringify(n); if (sig === this.takenSig) return; this.takenSig = sig; this.taken.clear();
     const mine = this.b.orientation;
@@ -155,20 +161,32 @@ export class View3D {
     this.camera();
   }
   camera() {
-    const over = this.el > 1.2, d = (this.clock?.visible ? (over ? 22.5 : 20.2) : 19.2) + 4.5 * Math.abs(Math.sin(this.az)), a = this.az + (this.flip ? Math.PI : 0), e = this.el, look = new T.Vector3(0, .1, this.b.scene ? (this.flip ? 1 : -1) * (over && this.clock?.visible ? 1 : .35) : 0);
-    this.cam.position.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d);
-    this.cam.lookAt(look); this.cam.updateMatrixWorld(); this.b.drawBadge(); this.draw();
+    // Recule juste assez pour que tout le plateau tienne dans l'image, bien centré
+    const a = this.az + (this.flip ? Math.PI : 0), e = this.el, dir = new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+    const back = this.flip ? 1 : -1, pts = [];
+    for (const x of [-4.6, 4.6]) for (const z of [-4.6, 4.6]) pts.push([x, -.4, z], [x * .9, 1.25, z * .9]);
+    if (this.clock?.visible) pts.push([4.4 * -back, 1, 6.4 * back], [-4.4, -.4, 5.4 * back], [-4.4, .5, -5.6 * back], [4.4, .5, -5.6 * back]);
+    const at = new T.Vector3(), up = new T.Vector3(), side = new T.Vector3(), v = new T.Vector3(); let d = 24;
+    for (let i = 0; i < 7; i++) {
+      this.cam.position.copy(at).addScaledVector(dir, d); this.cam.lookAt(at); this.cam.updateMatrixWorld();
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+      for (const p of pts) { v.set(...p).project(this.cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+      const h = d * Math.tan(this.cam.fov * Math.PI / 360); side.setFromMatrixColumn(this.cam.matrixWorld, 0); up.setFromMatrixColumn(this.cam.matrixWorld, 1);
+      at.addScaledVector(up, (y0 + y1) / 2 * h).addScaledVector(side, (x0 + x1) / 2 * h * this.cam.aspect);
+      d *= Math.max(x1 - x0, y1 - y0) / 1.95;
+    }
+    this.cam.position.copy(at).addScaledVector(dir, d); this.cam.lookAt(at); this.cam.updateMatrixWorld(); this.b.drawBadge(); this.draw();
   }
   resize() {
     const w = this.cv.clientWidth, h = this.cv.clientHeight; if (!w || !h) return;
-    this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.b.drawBadge(); this.draw();
+    this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, look.hq ? 2 : 1.25)); this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.camera();
   }
   pos(sq) { return [sq.charCodeAt(0) - 100.5, 4.5 - +sq[1]]; }
   model(p) {
     const g = new T.Group(); for (const geo of this.A.geo[p.type]) { const m = new T.Mesh(geo, this.A.mat[p.color]); m.castShadow = m.receiveShadow = true; g.add(m); }
     if (p.type === 'n') for (const e of this.A.eye) g.add(new T.Mesh(e, this.A.mat[p.color === 'w' ? 'b' : 'w']));
     if (p.type === 'n') g.rotation.y = Math.PI / 2 - .4 + (p.color === 'b' ? Math.PI : 0);
-    g.scale.y = .86; return g;
+    g.scale.set(1.12, .86, 1.12); return g;
   }
   piece(p, sq) {
     const g = this.model(p);
@@ -178,7 +196,7 @@ export class View3D {
   slide(g, sq, hop) {
     const [x, z] = this.pos(sq), a = g.position.clone(), t0 = performance.now(); g.userData.sq = sq;
     if (document.body.classList.contains('no-anim') || matchMedia('(prefers-reduced-motion: reduce)').matches) { g.position.set(x, 0, z); return; }
-    const an = { g, step: t => { const k = Math.min(1, (t - t0) / 340), e = 1 - (1 - k) ** 3; g.position.set(a.x + (x - a.x) * e, a.y * (1 - e) + Math.sin(k * Math.PI) * hop, a.z + (z - a.z) * e); return k < 1; } };
+    const an = { g, step: t => { const k = Math.min(1, (t - t0) / Math.max(1, look.speed * 1.6)), e = 1 - (1 - k) ** 3; g.position.set(a.x + (x - a.x) * e, a.y * (1 - e) + Math.sin(k * Math.PI) * hop, a.z + (z - a.z) * e); return k < 1; } };
     for (const o of this.anims) if (o.g === g) this.anims.delete(o); this.anims.add(an); this.loop();
   }
   sync(want, o = {}) {
@@ -206,7 +224,8 @@ export class View3D {
     const b = this.b, irl = document.body.classList.contains('irl');
     this.over.children.slice().forEach(m => { m.material.dispose(); this.over.remove(m); });
     const last = css('--last'), bad = css('--threat'), good = css('--best');
-    if (!irl) { (b.hl.last || []).forEach(s => this.mark(s, last, .5)); if (b.hl.check) this.mark(b.hl.check, bad, .6); if (b.selected) for (const s of b.dests) this.mark(s, css('--frame') === '#fdfcf0' ? '#33291c' : '#1b1035', .62, b.position.has(s) ? 'ring' : 'dot'); }
+    if (!irl) { (b.hl.last || []).forEach(s => this.mark(s, last, .5)); if (b.hl.check) this.mark(b.hl.check, bad, .6); if (b.selected && !b.hideDests) for (const s of b.dests) this.mark(s, css('--frame') === '#fdfcf0' ? '#33291c' : '#1b1035', .62, b.position.has(s) ? 'ring' : 'dot'); }
+    if (b.pre) for (const s of [b.pre.from, b.pre.to]) this.mark(s, '#8b3fd1', .62);
     if (b.hl.danger) this.mark(b.hl.danger, bad, .6);
     if (b.selected) this.mark(b.selected, last, .7);
     if (b.cursor) this.mark(b.cursor, css('--focus'), 1, 'ring');
@@ -242,12 +261,17 @@ export class View3D {
   square(v) { if (!v) return null; const f = Math.floor(v.x + 4), r = Math.floor(4 - v.z); return f < 0 || f > 7 || r < 0 || r > 7 ? null : FILES[f] + (r + 1); }
   drag(sq, e) { const g = this.map.get(sq), v = this.aim(e, .45); if (g && v) { g.position.set(v.x, .45, v.z); this.draw(); } }
   settle() { for (const [sq, g] of this.map) { const [x, z] = this.pos(sq); if (g.userData.sq !== sq || Math.hypot(g.position.x - x, g.position.z - z, g.position.y) > .01) this.slide(g, sq, 0); } }
-  orbit(dx, dy) { this.az = Math.max(-1.1, Math.min(1.1, this.az - dx * .006)); this.el = Math.max(.6, Math.min(1.5, this.el + dy * .005)); this.camera(); }
+  orbit(dx, dy) { this.az = Math.max(-1.1, Math.min(1.1, this.az - dx * .006)); this.el = Math.max(.65, Math.min(1.5, this.el + dy * .005)); this.camera(); }
   skinNow() { return skinKey(); }
-  setView(top) { this.az = 0; this.el = top ? 1.36 : .8; this.camera(); }
+  setView(top) { this.az = 0; this.el = top ? 1.5 : look.tilt * Math.PI / 180; this.camera(); }
+  // Luminosité et contraste choisis dans les paramètres
+  tune(view = true) {
+    this.gl.toneMappingExposure = look.light3d; this.cv.style.filter = look.contrast3d === 1 ? '' : `contrast(${look.contrast3d})`;
+    if (view) this.setView(this.b.topView); else this.draw();
+  }
   // Quarts de tour du plateau vide, pour apprendre à l'orienter
   turn(q) { this.root.rotation.y = -q * Math.PI / 2; this.draw(); }
-  recenter() { this.az = 0; this.el = 1.02; this.camera(); }
+  recenter() { this.az = 0; this.el = look.tilt * Math.PI / 180; this.camera(); }
   project(sq) { const [x, z] = this.pos(sq), v = new T.Vector3(x + (this.flip ? -.36 : .36), 1.15, z).project(this.cam), c = this.cv, b = this.b.el; return [((v.x + 1) / 2 * c.clientWidth + c.offsetLeft) / b.clientWidth * 8, ((1 - v.y) / 2 * c.clientHeight + c.offsetTop) / b.clientHeight * 8]; }
   loop() { if (!this.raf) this.raf = requestAnimationFrame(t => this.frame(t)); }
   draw() { this.dirty = true; this.loop(); }

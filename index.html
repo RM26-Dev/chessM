@@ -7,13 +7,14 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1b2fa8">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-512-maskable.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ChessM">
 <title>ChessM</title>
-<link rel="icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icons/icon-192.png">
 <link rel="preload" href="fonts/figtree-var.woff2" as="font" type="font/woff2" crossorigin>
 <script>try { document.documentElement.dataset.world = JSON.parse(localStorage.getItem('echecs.v1')).prefs.world || 'blocs'; } catch (_) { document.documentElement.dataset.world = 'blocs'; }</script>
 <script>
@@ -22,16 +23,16 @@
   addEventListener('load', function () { setTimeout(function () { try { sessionStorage.removeItem('cm-reload'); } catch (_) {} }, 5000); });
 </script>
 <link rel="stylesheet" href="lib/pieces.css">
-<link rel="stylesheet" href="css/style.css?v=10">
-<link rel="stylesheet" href="css/worlds.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/worlds.css?v=11">
 <script src="lib/peerjs.min.js" defer></script>
-<script type="module" src="js/app.js?v=10"></script>
+<script type="module" src="js/app.js?v=11"></script>
 </head>
 <body data-theme="auto" data-screen="home">
 <header class="topbar">
   <button class="quit" data-act="home"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevron-left"></use></svg><span>Quitter</span></button>
   <button class="brand" data-act="home" aria-label="ChessM, accueil">
-    <span class="logo"><i class="piece knight white" aria-hidden="true"></i></span>
+    <svg class="logo" aria-hidden="true"><use href="icons/sprite.svg#logo"></use></svg>
     <span class="brand-name">ChessM</span>
   </button>
   <nav class="tabbar" aria-label="Sections">
@@ -70,6 +71,7 @@
 
     <!-- Apprendre -->
     <div class="pane" data-pane="learn">
+      <header class="hd"><div><h1>Apprendre</h1><p>Pars de zéro, avance à ton rythme et rejoue tes propres erreurs.</p></div><span class="hd-art" aria-hidden="true"><i class="piece rook white"></i></span></header>
       <div class="daily panel" id="notesCard"></div>
       <div class="school"><h2>1. Les pièces</h2><p class="muted">Des mini-défis pour apprendre comment chaque pièce se déplace, en partant de zéro.</p><div class="lessons six" id="lessons"></div></div>
       <div class="school"><h2>2. Les règles</h2><div class="lessons two" id="rules"></div></div>
@@ -78,6 +80,7 @@
 
     <!-- Problèmes -->
     <div class="pane" data-pane="puzzles">
+      <header class="hd"><div><h1>Problèmes</h1><p>Une position, un bon coup à trouver. Cinq minutes par jour suffisent pour progresser.</p></div><span class="hd-art" aria-hidden="true"><i class="piece queen white"></i></span></header>
       <div class="daily panel" id="dailyCard"></div>
       <div class="pz-modes" id="pzModes"></div>
       <p class="muted small center">Plus de 3 500 problèmes de la base libre de lichess, du débutant au maître.</p>
@@ -85,10 +88,8 @@
 
     <!-- Défier un ami -->
     <div class="pane friend" data-pane="friend">
+      <header class="hd"><div><h1>Défier un ami</h1><p>Envoie un lien privé par WhatsApp ou SMS : la partie commence dès qu'il est ouvert. Elle ne compte pas pour le classement.</p></div><span class="hd-art" aria-hidden="true"><i class="piece knight black"></i><i class="piece knight white"></i></span></header>
       <div class="panel friend-panel">
-        <span class="friend-mark"><i class="piece knight white" aria-hidden="true"></i><i class="piece knight black" aria-hidden="true"></i></span>
-        <h1>Défier un ami</h1>
-        <p class="muted">Crée un lien privé et envoie-le par WhatsApp ou SMS. Ton ami l'ouvre et la partie commence en direct. Ces parties ne comptent pas pour le classement.</p>
         <div class="opt"><p class="lab">Temps par joueur</p><div class="chips" data-fill="tc"></div></div>
         <div class="opt"><p class="lab">Tu joues</p><div class="chips" data-fill="color"></div></div>
         <button class="btn primary wide cta" data-act="host">Créer le lien de défi</button>
@@ -111,8 +112,10 @@
       </div>
       <div class="history" id="history"></div>
       <div class="ratings" id="ratings"></div>
+      <div class="profile-end">
       <button class="btn wide install hidden" id="installBtn" data-act="install"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#smartphone"></use></svg> Installer ChessM sur l'écran d'accueil</button>
       <button class="btn wide" data-act="settings"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#settings"></use></svg> Paramètres</button>
+      </div>
       <p class="foot"><a href="credits.html">Crédits et licences</a></p>
     </div>
   </section>
@@ -150,7 +153,7 @@
         <div class="pbar" id="barTop"></div>
         <div class="board-row">
           <div class="evalbar hidden" id="evalBar"><div class="fill" id="evalFill"></div><span id="evalTxt"></span></div>
-          <div class="frame"><div id="board"></div><button class="view-btn" data-act="camera"></button></div>
+          <div class="frame"><div id="board"></div><button class="view-btn" data-act="camera"></button><button class="view-btn tune" data-act="tuneView">Réglages 3D</button></div>
         </div>
         <div class="pbar" id="barBottom"></div>
       </div>
@@ -176,6 +179,7 @@
 </main>
 
 <div class="modal hidden" id="modal"><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
+<div class="ask hidden" id="ask" role="alert"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sr-only" id="srLive" aria-live="assertive"></div>
 </body>
