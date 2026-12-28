@@ -252,7 +252,7 @@ main { padding: 14px 10px 32px; max-width: 1180px; margin: 0 auto; }
 @media (min-width: 900px) {
   .lobby { --bs: min(calc(100dvh - 230px), calc(100vw - 560px), 600px); grid-template-columns: auto minmax(0, 440px); align-items: start; justify-content: center; gap: 30px; }
   .lobby-side { max-height: calc(var(--bs) + 104px); overflow-y: auto; }
-  .lobby .cta { position: sticky; bottom: 0; z-index: 5; }
+  .lobby .cta { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 0 0 10px var(--walnut-1), 0 20px 0 10px var(--walnut-1); }
 }
 
 /* ---------- Problèmes ---------- */
