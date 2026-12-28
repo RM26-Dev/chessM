@@ -30,7 +30,7 @@ export const toMove = (fen, uci) => {
   try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return null; }
 };
 
-// « Ton cavalier prend le pion en e5 »
+// « Ton cavalier prend le pion en e5 »
 export function sayMove(m, me) {
   if (/[kq]/.test(m.flags)) return `${me ? 'Tu mets ton' : 'L\'adversaire met son'} roi à l'abri (roque)`;
   const who = cap(mine(m.piece, me));
@@ -206,7 +206,7 @@ export function standing(ev, my) {
 
 const TIPS = {
   wrongPiece: 'Quand plusieurs pièces peuvent prendre, compare : laquelle risques-tu de perdre ensuite ?',
-  hanging: 'Avant de lâcher ta pièce, demande-toi : « peut-on me la prendre ? ». Regarde aussi celles que tu laisses derrière.',
+  hanging: 'Avant de lâcher ta pièce, demande-toi : « peut-on me la prendre ? ». Regarde aussi celles que tu laisses derrière.',
   mate: 'À chaque coup adverse, vérifie d\'abord ton roi : est-il menacé, et a-t-il une case pour fuir ?',
   missedMate: 'Quand le roi adverse est coincé, cherche d\'abord les coups qui font échec.',
   missedCapture: 'Avant de jouer, fais le tour des pièces adverses : y en a-t-il une que personne ne protège ?',

@@ -12,7 +12,7 @@ export class Engine {
       this.readyP = new Promise((res, rej) => {
         try { this.w = new Worker(this.path); } catch (e) { return rej(e); }
         this.w.onmessage = e => { const l = typeof e.data === 'string' ? e.data : ''; if (this.handler) this.handler(l); };
-        this.w.onerror = e => rej(new Error(e.message || 'Moteur indisponible'));
+        this.w.onerror = e => { this._isReady = false; this.readyP = null; rej(new Error(e.message || 'Moteur indisponible')); };
         this._wait('uci', 'uciok').then(() => this._wait('isready', 'readyok')).then(() => { this._isReady = true; res(); }, rej);
       });
       this.readyP.catch(() => { this.readyP = null; });

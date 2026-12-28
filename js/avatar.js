@@ -95,7 +95,7 @@ export function drawChar(look, { mood = '', bg = true, cls = '' } = {}) {
     <g class="ch-body" transform="${['fete', 'couronne', 'mage', 'haut', 'toque', 'bonnet'].includes(o.hat) || o.hair === 'chignon' || o.kind === 'robot' ? 'translate(7.800 16) scale(.87)' : 'translate(0 6)'}">${wear[2] ? wear[2](o.wearC) : ''}${o.kind === 'fantome' ? '' : wear[1](o.wearC)}<g class="ch-head">${o.hair === 'chignon' && covered ? '' : hairBack}${K.back ? K.back(o.skin) : ''}${P(K.s, o.skin, ST)}
     <g clip-path="url(#${id})"><path d="M80 20h30v80H60c22-8 30-40 20-80z" fill="${LINE}" opacity=".1"/><ellipse cx="46" cy="40" rx="9" ry="5" fill="#fff" opacity=".5" transform="rotate(-30 46 40)"/></g>${K.over ? K.over(o.skin) : ''}${cheeks}
     <g class="ch-eyes">${EYES[ey][1](48)}${EYES[ey][1](72)}</g><g transform="translate(0 ${my})">${P(M[1], M[2], ST)}${mo === 'langue' ? P('M60 75h7c1 8-7 8-7 0z', '#ff7f96', `${ST} stroke-width="2"`) : ''}</g>
-    ${covered && o.hair !== 'long' ? '' : hair[1](o.hairC)}${SPECS[o.specs][1](o.specsC)}<g transform="translate(0 ${dy})">${HATS[o.hat][1](o.hatC)}</g></g></g></svg>`;
+    ${covered && o.hair !== 'long' ? `<svg x="0" y="${36 + dy}" width="120" height="60" viewBox="0 ${36 + dy} 120 60">${hair[1](o.hairC)}</svg>` : hair[1](o.hairC)}${SPECS[o.specs][1](o.specsC)}<g transform="translate(0 ${dy})">${HATS[o.hat][1](o.hatC)}</g></g></g></svg>`;
 }
 // Personnages des adversaires
 const mk = (kind, skin, bg, more) => ({ ...BASE, kind, skin, bg, ...more });

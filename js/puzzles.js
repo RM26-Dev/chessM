@@ -160,7 +160,11 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     play('success');
     if (!Z.failed && !Z.hinted) rate(1);
     if (P.mode === 'daily') { recordDaily(true); confetti(80); }
-    if (P.mode === 'survival' || P.mode === 'chrono') { P.score++; render(); later(700, next); return; }
+    if (P.mode === 'survival' || P.mode === 'chrono') {
+      P.score++;
+      if (P.score > (store.d.best[P.mode] || 0)) { store.d.best[P.mode] = P.score; P.rec = true; store.save(); onChange(); }
+      render(); later(700, next); return;
+    }
     render();
   }
 
@@ -184,8 +188,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
   function endSession() {
     P.over = true; clearInterval(timer);
     if (Z) { Z.done = true; Z.busy = false; }
-    const b = store.d.best, key = P.mode, rec = P.score > (b[key] || 0);
-    if (rec) { b[key] = P.score; store.save(); onChange(); }
+    const b = store.d.best, key = P.mode, rec = P.rec;
     play(rec && P.score > 0 ? 'win' : 'end');
     if (rec && P.score > 0) confetti();
     render();

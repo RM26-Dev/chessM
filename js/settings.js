@@ -48,7 +48,7 @@ export function createSettings({ $, store, modal, onChange, onWorld, onCheck, cs
       ${tog('queen', 'Promotion directe en dame', 'Sans demander quelle pièce choisir')}
       ${pick('input', 'Façon de jouer', [['both', 'Toucher ou glisser'], ['tap', 'Toucher'], ['drag', 'Glisser']])}
       ${pick('speed', 'Vitesse des pièces', [['none', 'Immédiate'], ['fast', 'Rapide'], ['normal', 'Normale'], ['slow', 'Lente']], P().anim ? P().speed : 'none')}
-      ${tog('notice', 'Annonces écrites', '« Échec », « Roque », « Dame capturée »')}
+      ${tog('notice', 'Annonces écrites', '« Échec », « Roque », « Dame capturée »')}
       ${tog('why', 'Expliquer les coups impossibles', 'Jamais dans les parties de 5 minutes ou moins')}
       ${tog('askResign', 'Confirmer avant d\'abandonner')}${tog('expert', 'Analyse détaillée', 'Notation, évaluation chiffrée et précision')}`,
     place: () => `<h3>Panneau de partie</h3><div class="picks three">${[['left', 'À gauche'], ['right', 'À droite'], ['below', 'En dessous']].map(([v, l]) => `<button class="pick ${P().side === v ? 'on' : ''}" aria-pressed="${P().side === v}" data-act="setPref" data-k="side" data-v="${v}"><i class="lay lay-${v}"><b></b><b></b></i><span>${l}</span></button>`).join('')}</div>
@@ -69,7 +69,7 @@ export function createSettings({ $, store, modal, onChange, onWorld, onCheck, cs
       ${pick('skin3d', 'Pièces', [['world', 'De l\'univers'], ['bois', 'Bois clair et foncé'], ['net', 'Noir et blanc']])}
       ${tog('decor', 'Pendule et pièces prises sur la table', 'Toujours présentes en mode club')}${tog('hq', 'Belle qualité', 'À couper si l\'image saccade')}`,
     sound: () => `${tog('sound', 'Effets sonores', 'Bruit des pièces et fins de partie', store.d.sound)}${slide('volume', 'Volume des effets', 0, 100)}
-      ${tog('voice', 'Voix', '« Échec ! », « En passant ! »')}${slide('vvol', 'Volume de la voix', 0, 100)}
+      ${tog('voice', 'Voix', '« Échec ! », « En passant ! »')}${slide('vvol', 'Volume de la voix', 0, 100)}
       ${tog('low', 'Alerte de temps', 'Un bip à chaque seconde sous 10 secondes')}<button class="btn" data-act="tryVoice">Écouter</button>`,
     look: () => `<h3>Ambiance</h3><div class="moods">${Object.entries(MOODS).map(([k, [l, t]]) => `<button class="mood ${moodOf(P()) === k ? 'on' : ''}" aria-pressed="${moodOf(P()) === k}" data-act="mood" data-v="${k}"><b>${l}</b><small>${t}</small></button>`).join('')}</div>
       <h3>Univers</h3><p class="hint">L'univers change les couleurs, le plateau, les pièces et la vue 3D.</p><div class="world-row">${Object.entries(WORLDS).map(([k, w]) => `<button class="world-btn ${P().world === k ? 'on' : ''}" data-act="world" data-v="${k}" aria-pressed="${P().world === k}">${worldPreview(k)}<span><b>${w.label}</b></span></button>`).join('')}</div>
@@ -95,6 +95,7 @@ export function createSettings({ $, store, modal, onChange, onWorld, onCheck, cs
       box = el.querySelector('.set-view .frame > div'); bd = new Board(box, {}); box.tabIndex = -1; bd.setInteractive(null);
     }
     el.querySelector('.set-tabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" data-act="setTab" data-v="${k}">${l}</button>`).join('');
+    el.querySelector('.set-tabs [aria-selected=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
     const body = el.querySelector('.set-body'); body.innerHTML = VIEW[tab](); body.scrollTop = at;
     preview();
   }

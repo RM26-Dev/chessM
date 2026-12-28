@@ -25,7 +25,7 @@ const SKIN = {
   fete: [['#fff4dc', '#ffe3ac'], ['#5a2fb0', '#45209a'], ['#5b2bb8', '#45209a']], neon: [['#b8f6ff', '#7deaff'], ['#3a1046', '#23062e'], ['#1a1540', '#0d0a24']], glace: [['#f4fbff', '#cfeaf7'], ['#1f5f88', '#143f5e'], ['#2c6f94', '#143f5e']],
   bonbon: [['#fff6f9', '#ffdbe7'], ['#a8265f', '#8a1a4c'], ['#c43c76', '#a8265f']], club: [['#f2efe8', '#dcd6c8'], ['#2c2f34', '#1b1d21'], ['#2a2521', '#181512']]
 };
-// Les pièces « bois » et « noir et blanc » restent lisibles dans tous les univers
+// Les pièces « bois » et « noir et blanc » restent lisibles dans tous les univers
 const PLAIN = { bois: [['#f7e6c4', '#d9b67c'], ['#5b3a28', '#3a2217']], net: [['#ffffff', '#e4e4e0'], ['#34363c', '#202227']] };
 // Table assortie à l'univers
 const TABLE = { blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'], fete: ['#ff9a4d', '#e87f33'], neon: ['#15103a', '#0b0822'], glace: ['#7fb4cf', '#5f9aba'], bonbon: ['#ff9fc0', '#f07fa6'], club: ['#33383f', '#23272c'] };

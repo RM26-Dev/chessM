@@ -36,7 +36,7 @@ const LOCKS = {
 const WHAT = { hat: PARTS.hat, wear: PARTS.wear };
 const itemName = (k, id) => (k === 'frame' ? FRAMES[id] : k === 'banner' ? BANNERS[id] : WHAT[k][id][0]);
 const KIND = { hat: 'chapeau', frame: 'décoration', banner: 'bannière', wear: 'tenue' };
-export const prizes = title => Object.entries(LOCKS).flatMap(([k, m]) => Object.entries(m).filter(([, t]) => t === title).map(([id]) => `${KIND[k]} « ${itemName(k, id)} »`));
+export const prizes = title => Object.entries(LOCKS).flatMap(([k, m]) => Object.entries(m).filter(([, t]) => t === title).map(([id]) => `${KIND[k]} « ${itemName(k, id)} »`));
 
 export function initProfile(d) {
   d.stats ||= { wins: d.w || 0, mates: 0, online: 0, pre: 0, beat: 0, cups: {} }; d.stats.cups ||= {};
@@ -62,7 +62,7 @@ export function createProfile({ $, store, modal, onChange, name }) {
   const cfg = () => (who === 'pet' ? store.d.pet : store.d.card), L = () => cfg().look;
   const lock = (k, id) => (who === 'me' && LOCKS[k]?.[id] && !earned(store.d, LOCKS[k][id]) ? TITLES[LOCKS[k][id]] : null);
   const tile = (k, id, label, art, on) => { const lk = lock(k, id); return `<button class="pick ${on ? 'on' : ''} ${lk ? 'locked' : ''}" data-act="wear" data-k="${k}" data-v="${id}" aria-pressed="${on}" ${lk ? `title="${esc(lk[1])}"` : ''}>${art}<span>${label}</span>${lk ? `<small>${esc(lk[1])}</small>` : ''}</button>`; };
-  const parts = k => `<div class="picks">${partList(k).map(([id, l]) => tile(k, id, l, drawChar({ ...L(), [k]: id, ...(k === 'hat' && id !== 'sans' ? {} : {}) }), L()[k] === id)).join('')}</div>`;
+  const parts = k => `<div class="picks">${partList(k).map(([id, l]) => tile(k, id, l, drawChar({ ...L(), [k]: id, ...(k === 'hair' ? { hat: 'sans' } : {}) }), L()[k] === id)).join('')}</div>`;
   const colors = (k, label, list = COLS) => `<h3>${label}</h3><div class="swatches">${list.map(c => `<button class="swatch ${L()[k] === c ? 'on' : ''}" data-act="wear" data-k="${k}" data-v="${c}" aria-label="${c}" style="--c:${c}"></button>`).join('')}<label class="swatch custom ${list.includes(L()[k]) ? '' : 'on'}" title="Couleur libre"><input type="color" data-look="${k}" value="${L()[k]}" aria-label="Couleur libre"></label></div>`;
   const VIEW = {
     kind: () => colors('skin', 'Couleur', SKINS) + '<h3>Forme</h3>' + parts('kind') + '<h3>Cheveux</h3>' + parts('hair') + colors('hairC', 'Couleur des cheveux'),
@@ -80,6 +80,7 @@ export function createProfile({ $, store, modal, onChange, name }) {
     if (!open()) modal(`<div class="settings-modal editor"><div class="set-head"><h2></h2><button class="icon-btn" data-act="closeModal" aria-label="Fermer">${ic('x')}</button></div><div class="set-tabs" role="tablist"></div><div class="set-main"><div class="set-view"><div class="pcard" id="edCard"></div><button class="btn" data-act="shuffle">${ic('refresh-cw')} Au hasard</button>${pet ? `<button class="btn" data-act="petToggle" aria-pressed="${store.d.prefs.pet}"></button>` : ''}</div><div class="set-body"></div></div></div>`);
     box.querySelector('.set-head h2').textContent = pet ? 'Ta mascotte' : 'Ton personnage';
     box.querySelector('.set-tabs').innerHTML = tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" data-act="edTab" data-v="${k}">${l}</button>`).join('');
+    box.querySelector('.set-tabs [aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     const pt = box.querySelector('[data-act=petToggle]'); if (pt) pt.textContent = store.d.prefs.pet ? 'Retirer la mascotte' : 'Remettre la mascotte';
     card(); const b = box.querySelector('.set-body'); b.innerHTML = VIEW[tab](); b.scrollTop = at;
   }

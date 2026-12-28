@@ -37,7 +37,7 @@ export function createCup({ $, store, modal, me, plural }) {
     store.save();
   }
   function bracket() {
-    const c = cur(), cols = [4, 2, 1].map((n, k) => { const r = c.rounds[k] || []; return `<div class="br-col"><h3>${['Quarts', 'Demi-finales', 'Finale'][k]}</h3>${Array.from({ length: n }, (_, i) => `<div class="br-match">${[r[i * 2], r[i * 2 + 1]].map(x => { if (x == null) return '<span class="br-p empty">À venir</span>'; const p = x === ME ? { name: store.d.name, elo: '' } : foe(x), nxt = c.rounds[k + 1], st = nxt ? (nxt.includes(x) ? 'in' : 'out') : ''; return `<span class="br-p ${x === ME ? 'me' : ''} ${st}">${avatarHtml(x === ME ? store.d.card.look : castOf(p.name))}<b>${me.esc(p.name)}</b><small>${p.elo}</small></span>`; }).join('')}</div>`).join('')}</div>`; });
+    const c = cur(), cols = [4, 2, 1].map((n, k) => { const r = c.rounds[k] || []; return `<div class="br-col"><h3>${['Quarts', 'Demi-finales', 'Finale'][k]}</h3><div class="br-list">${Array.from({ length: n }, (_, i) => `<div class="br-match">${[r[i * 2], r[i * 2 + 1]].map(x => { if (x == null) return '<span class="br-p empty">À venir</span>'; const p = x === ME ? { name: store.d.name, elo: '' } : foe(x), nxt = c.rounds[k + 1], st = nxt ? (nxt.includes(x) ? 'in' : 'out') : ''; return `<span class="br-p ${x === ME ? 'me' : ''} ${st}">${avatarHtml(x === ME ? store.d.card.look : castOf(p.name))}<b>${me.esc(p.name)}</b><small>${p.elo}</small></span>`; }).join('')}</div>`).join('')}</div></div>`; });
     const w = c.rounds[3]?.[0]; cols.push(`<div class="br-col br-win">${trophy(CUPS[c.id].col)}<b>${w == null ? 'Vainqueur' : w === ME ? me.esc(store.d.name) : foe(w).name}</b></div>`);
     return `<div class="bracket">${cols.join('')}</div>`;
   }

@@ -54,7 +54,9 @@ const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const store = (() => {
   const KEY = 'echecs.v1';
   const RULES = { defaults: DEFAULTS, worlds: WORLDS, cups: CUPS, bots: BOTS.length, tcs: TCS.map(t => t.id), cats: Object.keys(CATS) };
-  const read = () => { try { return cleanSave(JSON.parse(localStorage.getItem(KEY)), RULES); } catch { return {}; } };
+  const text = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  let seen = text(), base = {};
+  const read = () => { try { return cleanSave(JSON.parse(seen), RULES); } catch { try { localStorage.setItem(`${KEY}.illisible`, seen); } catch {} return {}; } };
   const load = () => {
   let d = read(); const fresh = !Object.keys(d).length;
   if (Object.keys(d).length) d.welcomed ??= true;
@@ -81,9 +83,16 @@ const store = (() => {
   return d;
   };
   const d = load();
-  // Un autre onglet vient d'enregistrer : on reprend ses données
-  const sync = () => { const n = load(); Object.keys(d).forEach(k => delete d[k]); Object.assign(d, n); };
-  return { d, sync, save() { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} } };
+  // Deux onglets ouverts : chacun n'écrit que ce qu'il a changé, et reprend le reste chez l'autre
+  const js = v => JSON.stringify(v), snap = () => { base = { prefs: Object.fromEntries(Object.entries(d.prefs).map(([k, v]) => [k, js(v)])) }; for (const k in d) if (k !== 'prefs') base[k] = js(d[k]); };
+  const sync = () => {
+    const now = text(); if (!now || now === seen) return; seen = now;
+    let raw; try { raw = JSON.parse(now); } catch { return; }
+    const t = cleanSave(raw, RULES), take = (to, from, was, now) => { for (const k in from) if (k !== 'prefs' && js(now[k]) !== was[k] && js(to[k]) === was[k]) { to[k] = from[k]; was[k] = js(from[k]); } };
+    take(d, t, base, raw); if (t.prefs) take(d.prefs, t.prefs, base.prefs, raw.prefs);
+  };
+  snap();
+  return { d, sync, save() { sync(); try { const s = js(d); localStorage.setItem(KEY, s); seen = s; } catch {} snap(); } };
 })();
 store.save();
 sound.enabled = store.d.sound;
@@ -244,14 +253,16 @@ const MODES = [
 ];
 function renderModes() {
   const P = store.d.prefs;
-  $('#modeNote').textContent = MODES.filter(([k]) => P[k]).map(([, , t, s]) => `${t} : ${s[0].toLowerCase()}${s.slice(1)}`).join(' ') || 'Choisis une aide ou un défi, ou aucun des trois.';
+  $('#modeNote').textContent = MODES.filter(([k]) => P[k]).map(([, , t, s]) => `${t} : ${s[0].toLowerCase()}${s.slice(1)}`).join(' ') || 'Tu peux en activer plusieurs, ou aucun.';
   $('#modeRow').innerHTML = MODES.map(([k, i, t, s]) => `<button class="mode ${P[k] ? 'on' : ''}" data-act="mode" data-v="${k}" aria-pressed="${!!P[k]}">${ic(i)}<span><b>${t}</b><small>${s}</small></span></button>`).join('');
 }
 // ---------- Partie en cours, gardée si la page se ferme ----------
+// Tant que le moteur n'est pas prêt, sa pendule ne tourne pas
+const frozen = () => G.stalled || (G.mode === 'bot' && clockSide() !== G.myColor && !engine.ready);
 function saveGame() {
   if (!G || G.mode !== 'bot' || G.over) return;
   const n = G.chess.history().length;
-  if (G.clockRunning && G.tc.base) { const now = performance.now(); G.clock[clockSide()] -= now - G.lastTick; G.lastTick = now; }
+  if (G.clockRunning && G.tc.base) { const now = performance.now(); if (!frozen()) G.clock[clockSide()] -= now - G.lastTick; G.lastTick = now; }
   store.d.saved = n ? { foe: G.cup ? { name: G.bot.name, elo: G.bot.elo } : null, cup: G.cup, times: G.times, spent: performance.now() - G.moveT0, moves: hist().map(m => m.lan), bot: BOTS.indexOf(G.bot), my: G.myColor, tc: G.tcId, clock: { ...G.clock }, coached: G.coached, irl: G.irl, pending: G.pending, sheet: G.sheet } : null;
   store.save();
 }
@@ -262,7 +273,7 @@ function giveUpSaved() { if (store.d.saved?.cup && cup.alive()) cup.settle(false
 function renderResume() {
   const s = store.d.saved, el = $('#resume'), ok = savedFoe(s) && !G;
   el.classList.toggle('hidden', !ok); if (!ok) return;
-  el.innerHTML = `<p><b>Partie en cours contre ${savedFoe(s).name}</b>${s.cup ? ' en tournoi' : ''}, ${plural(Math.ceil(s.moves.length / 2), 'coup')} joué${s.moves.length > 2 ? 's' : ''}.${s.cup || s.tc === '0' || s.coached ? '' : ' Mise en pause, elle ne compte plus pour le classement.'}</p><div class="btn-row"><button class="btn dark" data-act="resume">Reprendre</button><button class="btn ghost" data-act="forget">Oublier</button></div>`;
+  el.innerHTML = `<p><b>Partie en cours contre ${esc(savedFoe(s).name)}</b>${s.cup ? ' en tournoi' : ''}, ${plural(Math.ceil(s.moves.length / 2), 'coup')} joué${s.moves.length > 2 ? 's' : ''}.${s.cup || s.tc === '0' || s.coached ? '' : ' Mise en pause, elle ne compte plus pour le classement.'}</p><div class="btn-row"><button class="btn dark" data-act="resume">Reprendre</button><button class="btn ghost" data-act="forget">Oublier</button></div>`;
 }
 function renderHistory() {
   const H = store.d.history || [], el = $('#history');
@@ -405,7 +416,7 @@ async function userMove(mv) {
   if (G !== g || G.over || G.chess.fen() !== fen) return;
   if (best === uci) return playMove(mv);
   render();
-  board.resettle(); board.setArrows([{ ...w.threat, color: 'var(--threat)' }]); G.risky = mv; play('notify');
+  board.resettle(); const t = new Chess(fen), m = t.move({ promotion: 'q', ...mv }); board.setPosition(t.fen(), { move: m, lastMove: m }); board.setArrows([{ ...w.threat, color: 'var(--threat)' }]); G.risky = mv; play('notify');
   modal(`<h2>Tu es sûr ?</h2><p>${w.text}</p><div class="btn-col"><button class="btn primary" data-act="rethink">Chercher un autre coup</button><button class="btn" data-act="riskIt">Jouer quand même</button></div>`, 'aside');
 }
 const clockSide = () => (G.pending ? G.myColor : G.chess.turn());
@@ -467,6 +478,8 @@ function playMove(mv, remote = false) {
   if (wait) { if (preOk()) G.firing = true; else { G.pre = []; play('low'); } }
   G.viewPly = ply;
   play(G.chess.inCheck() ? 'check' : m.captured ? 'capture' : /[kq]/.test(m.flags) ? 'castle' : 'move');
+  // Jouer un coup vaut refus de la nulle proposée
+  if (G.mode === 'online') { if (remote) G.offered = false; else ask(''); }
   if (G.mode === 'online' && !remote) online?.send({ t: 'move', uci: m.lan, clock: G.clock });
   stopScenario(false);
   render(prev === ply - 1 ? { move: m } : {});
@@ -484,7 +497,8 @@ function playMove(mv, remote = false) {
 function scheduleBot() {
   const id = G.id, botColor = G.chess.turn(), fen = G.chess.fen(), t0 = performance.now();
   G.thinking = true; renderBars();
-  botMove(engine, fen, G.bot, G.tc.base ? G.clock[botColor] : null).then(uci => {
+  const guard = new Promise((_, no) => setTimeout(() => no(new Error('Le moteur ne répond pas')), engine.ready ? 30000 : 60000));
+  Promise.race([botMove(engine, fen, G.bot, G.tc.base ? G.clock[botColor] : null), guard]).then(uci => {
     if (!G || G.id !== id || G.over) return;
     let minT = G.tc.base ? Math.min(900, G.clock[botColor] / 40) : 700;
     minT *= 0.5 + Math.random();
@@ -493,7 +507,7 @@ function scheduleBot() {
       G.thinking = false;
       if (uci) playMove({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
     }, Math.max(0, minT - (performance.now() - t0)));
-  }).catch(engineError);
+  }).catch(e => { if (G?.id === id && !G.over) engineError(e); });
 }
 
 function engineError(e) {
@@ -529,7 +543,7 @@ function endGame(result, reason) {
   if (!G || G.over) return;
   const c0 = G.chess; G.pre = []; G.firing = false; ask(''); dropScene();
   if (G.tc.base && !c0.isGameOver()) G.tail = { c: c0.turn(), ms: performance.now() - G.moveT0 };
-  G.over = true; G.result = result; G.reason = reason; G.thinking = false; G.pending = false; if (G.mode === 'bot') dropSaved();
+  G.closing = true; G.over = true; G.result = result; G.reason = reason; G.thinking = false; G.pending = false; if (G.mode === 'bot') dropSaved();
   if (G.rated && result !== 'none') {
     const d = store.d, score = result === 'draw' ? 0.5 : result === G.myColor ? 1 : 0;
     const R = d.ratings[G.cat];
@@ -557,7 +571,7 @@ function endGame(result, reason) {
   render();
   const mood = result === 'draw' ? 'draw' : won ? 'won' : 'lost';
   pet.quiet(); if (result !== 'none' && !duo()) { pet.react(mood, true); if (G.mode === 'bot') pet.foe(mood, foeSay); }
-  if (won || (duo() && result !== 'draw' && result !== 'none')) setTimeout(confetti, 350);
+  if (won || (duo() && result !== 'draw' && result !== 'none')) setTimeout(() => G === g && confetti(), 350);
   // Le temps de voir la position finale
   const look = c0.isCheckmate() ? 1900 : c0.isGameOver() ? 1300 : 650;
   const modalAfter = () => { if (G === g) showEndModal(); };
@@ -571,14 +585,14 @@ function ending(mood, done) {
   const [win, los] = duo() && G.result !== G.myColor ? [foe, me] : [me, foe];
   const word = duo() && mood === 'won' ? `Bravo ${G.result === G.myColor ? store.d.name : G.opp.name} !` : G.cupWon ? 'Champion !' : { won: 'Victoire !', lost: 'Défaite', draw: 'Égalité !' }[mood];
   const letters = [...word].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
-  if (mood === 'won') setTimeout(() => confetti(160), 500);
+  const g = G; if (mood === 'won') setTimeout(() => G === g && confetti(160), 500);
   scene(`<div class="fin-rays"></div>${G.cupWon ? `<div class="fin-cup">${trophy(cup.info().col)}</div>` : ''}<p class="fin-word" aria-label="${word}">${letters}</p><div class="fin-row">${mood === 'draw' ? one(me, 'joie', 'a') + one(foe, 'joie', 'b') : mood === 'won' ? one(los, 'triste', 'small') + one(win, 'amour', 'hero') : one(me, 'triste', 'sad') + one(foe, '', 'small')}</div>${mood === 'lost' ? `<div class="fin-rain">${'<i></i>'.repeat(14)}</div>` : ''}<p class="fin-skip">Touche pour passer</p>`, `fin ${mood}`, G.cupWon ? 4200 : 2800, done);
 }
 const titleNews = l => l.map(id => { const p = prizes(id); return `<div class="got"><i class="got-star">${ic('star')}</i><p><b>Nouveau titre : ${TITLES[id][0]}</b>${p.length ? `<small>Débloqué : ${p.join(', ')}</small>` : ''}</p></div>`; }).join('');
 
 function showEndModal() {
   if (!G || !G.over) return;
-  G.ended = true; if (G.offer && G.connected) { askRematch(); return; }
+  G.closing = false; render(); G.ended = true; G.endT = performance.now(); if (G.offer && G.connected) { askRematch(); return; }
   const r = G.result, win = r === G.myColor, draw = r === 'draw';
   const title = r === 'none' ? 'Partie interrompue' : draw ? 'Partie nulle' : duo() ? `${esc(win ? store.d.name : G.opp.name)} gagne !` : win ? 'Victoire !' : 'Défaite';
   let elo = '';
@@ -639,7 +653,7 @@ function render(o = {}) {
   renderMoves();
   renderReview();
   renderActions(); renderCoach();
-  document.body.classList.toggle('reviewing', !!G.over);
+  document.body.classList.toggle('reviewing', G.over && !G.closing);
 }
 
 function renderEvalBar() {
@@ -694,7 +708,7 @@ function renderBars() {
     $(id).innerHTML = `${me ? avatarHtml(store.d.card.look, store.d.card.frame) : avatarHtml(foeLook(), G.opp.card?.frame, { mood: G.foeMood })}${say ? `<span class="say">${esc(say)}</span>` : ''}
       <div class="pmeta"><div class="pname">${esc(info.name)}${info.elo != null ? ` <span class="pelo">(${info.elo})</span>` : ''}${think}</div>
       <div class="capt">${capturedHtml(col, cnt)}</div></div>
-      ${press ? `<button class="btn primary press" data-act="press">${G.tc.base ? '<span class="long">Appuie sur la pendule</span><span class="short">Pendule</span>' : 'Coup terminé'}</button>` : ''}${G.tc.base ? `<div class="clock ${active ? 'on' : ''}" data-c="${col}">${fmtClock(G.clock[col])}</div>` : ''}`;
+      ${duo() && active ? `<span class="turn-chip">À ${esc(info.name)} de jouer</span>` : ''}${press ? `<button class="btn primary press" data-act="press">${G.tc.base ? '<span class="long">Appuie sur la pendule</span><span class="short">Pendule</span>' : 'Coup terminé'}</button>` : ''}${G.tc.base ? `<div class="clock ${active ? 'on' : ''}" data-c="${col}">${fmtClock(G.clock[col])}</div>` : ''}`;
   }
 }
 const lowMs = () => Math.min(store.d.prefs.lowAt * 1000, G.tc.base * 900);
@@ -752,7 +766,7 @@ function clubReport() {
   if (!G.irl) return '';
   const n = hist().filter(m => m.color === G.myColor).length, ok = Object.values(G.sheet || {}).filter(x => x === 'ok').length;
   if (!n) return '';
-  return `<p class="small"><b>Comme en club :</b> ${ok} coup${ok > 1 ? 's' : ''} bien noté${ok > 1 ? 's' : ''} sur ${n}, ${G.slips ? `${plural(G.slips, 'oubli')} de la règle « pièce touchée »` : 'règle « pièce touchée » respectée'}.</p>`;
+  return `<p class="small"><b>Comme en club :</b> ${ok} coup${ok > 1 ? 's' : ''} bien noté${ok > 1 ? 's' : ''} sur ${n}, ${G.slips ? `${plural(G.slips, 'oubli')} de la règle « pièce touchée »` : 'règle « pièce touchée » respectée'}.</p>`;
 }
 // Feuille de partie : en club, on écrit soi-même ses coups
 const bare = s => frSan(s).replace(/[+#x=\s]/g, '').replace(/0/g, 'O').toLowerCase();
@@ -773,9 +787,11 @@ $('#noteForm').addEventListener('submit', e => {
 
 function renderActions() {
   const a = $('#actions');
+  if (G.closing) { a.innerHTML = ''; return; }
   if (!G.over) {
     const n = G.chess.history().length;
     a.innerHTML = (n < 2 && G.mode !== 'online' ? `<button class="btn" data-act="abort">${ic('x')} Annuler</button>` : `<button class="btn" data-act="resign">${ic('flag')} Abandonner</button>`)
+      + (duo() && n > 1 ? `<button class="btn" data-act="draw">${ic('handshake')} Nulle</button>` : '')
       + (G.mode === 'online' ? `<button class="btn" data-act="draw">${ic('handshake')} Nulle</button>${store.d.prefs.emotes ? `<button class="btn" data-act="emotes" aria-label="Messages rapides">${ic('sparkles')}</button>` : ''}` : '');
   } else {
     const canRematch = !G.cup && (G.mode === 'bot' || duo() || (G.mode === 'online' && G.connected));
@@ -793,7 +809,7 @@ function startAnalysis() {
   analyseGame(engine, G.startFen, hist(), res => {
     if (!G || G.id !== id) return;
     G.analysis = res;
-    if (res.done) { G.analysing = false; G.noted = noteErrors(store, res, hist(), G.myColor, G.opp.name); }
+    if (res.done) { G.analysing = false; G.noted = duo() ? 0 : noteErrors(store, res, hist(), G.myColor, G.opp.name); }
     render();
   }, () => !G || G.id !== id).catch(e => { if (G) G.analysing = false; engineError(e); render(); });
   G.viewPly = 0;
@@ -810,8 +826,8 @@ function coachAt(p) {
 
 function renderReview() {
   const el = $('#review');
-  el.classList.toggle('hidden', !G.over);
-  if (!G.over) return;
+  el.classList.toggle('hidden', !G.over || G.closing);
+  if (!G.over || G.closing) return;
   const A = G.analysis, p = G.viewPly, X = store.d.prefs.expert;
   if (!A) {
     el.innerHTML = `<div class="bilan"><h2>Comprendre ma partie</h2><p>Les moments importants, expliqués simplement, et la possibilité de rejouer tes erreurs.</p></div>
@@ -1056,7 +1072,7 @@ function onData(d) {
       play('notify');
       ask(`<span>${esc(G.opp.name)} propose la nulle</span><button class="btn sm primary" data-act="drawYes">Accepter</button><button class="btn sm" data-act="drawNo">Refuser</button>`);
       break;
-    case 'draw-yes': if (G && !G.over) endGame('draw', 'par accord mutuel'); break;
+    case 'draw-yes': if (G && !G.over && G.offered) endGame('draw', 'par accord mutuel'); break;
     case 'emote': if (store.d.prefs.emotes && G?.mode === 'online' && Object.hasOwn(EMOTES, d.i)) bubble('foeText', EMOTES[d.i]); break;
     case 'draw-no': toast('Nulle refusée'); break;
     case 'rematch':
@@ -1170,7 +1186,7 @@ const ACT = {
   start: () => {
     const s = store.d.saved;
     if (!s) return ACT.startNew();
-    modal(`<h2>Une partie t'attend</h2><p>Ta partie contre ${savedFoe(s).name} n'est pas finie.${s.cup ? ' En commencer une autre te ferait perdre ce match de tournoi.' : ''}</p><div class="btn-col"><button class="btn primary" data-act="resume">La reprendre</button><button class="btn" data-act="startNew">En commencer une nouvelle</button></div>`);
+    modal(`<h2>Une partie t'attend</h2><p>Ta partie contre ${esc(savedFoe(s).name)} n'est pas finie.${s.cup ? ' En commencer une autre te ferait perdre ce match de tournoi.' : ''}</p><div class="btn-col"><button class="btn primary" data-act="resume">La reprendre</button><button class="btn" data-act="startNew">En commencer une nouvelle</button></div>`);
   },
   startNew: () => startBot(Math.min(BOTS.length - 1, store.d.bot ?? 2)),
   level: b => setLevel(b.dataset.v), startSchool: () => { closeModal(); learn.start(); },
@@ -1234,7 +1250,11 @@ const ACT = {
   resign: () => resign(false), resignYes: () => { closeModal(); resign(true); }, quitYes: () => { closeModal(); resign(true); goHome(); },
   camera: () => { board.setView(!board.topView); renderCamera(); }, lessonView: () => learn.view(), turnBoard: () => learn.turnBoard(), turnOk: () => learn.turnOk(),
   abort: () => { if (G && !G.over) { G.over = true; dropSaved(); goHome(); } },
-  draw: () => { if (G && !G.over && G.connected) { online.send({ t: 'draw-offer' }); toast('Nulle proposée'); } },
+  draw: () => {
+    if (duo() && !G.over) { modal('<h2>Partie nulle ?</h2><p>Les deux joueurs doivent être d\'accord.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="duoDraw">D\'accord tous les deux</button></div>'); return; }
+    if (G && !G.over && G.connected) { G.offered = true; online.send({ t: 'draw-offer' }); toast('Nulle proposée'); }
+  },
+  duoDraw: () => { closeModal(); if (duo()) endGame('draw', 'par accord mutuel'); },
   drawYes: () => { ask(''); online?.send({ t: 'draw-yes' }); endGame('draw', 'par accord mutuel'); },
   drawNo: () => { ask(''); online?.send({ t: 'draw-no' }); },
   rematch,
@@ -1246,18 +1266,20 @@ const ACT = {
   pzSolution: () => puzzles.giveUp(),
   pzNext: () => puzzles.next(),
   pzSkip: () => puzzles.skip(),
-  install: () => { if (installEvt) { installEvt.prompt(); installEvt = null; renderInstall(); } else modal(`<div class="end-icon">${ic('smartphone')}</div><h2>Installer ChessM</h2><p>Sur iPhone : touche <b>Partager</b> ${ic('share-2')} puis <b>« Sur l'écran d'accueil »</b>.</p><p>Sur Android : menu <b>⋮</b> puis <b>« Installer l'application »</b>.</p><button class="btn" data-act="closeModal">OK</button>`); },
+  install: () => { if (installEvt) { installEvt.prompt(); installEvt = null; renderInstall(); } else modal(`<div class="end-icon">${ic('smartphone')}</div><h2>Installer ChessM</h2><p>Sur iPhone : touche <b>Partager</b> ${ic('share-2')} puis <b>« Sur l'écran d'accueil »</b>.</p><p>Sur Android : menu <b>⋮</b> puis <b>« Installer l'application »</b>.</p><button class="btn" data-act="closeModal">OK</button>`); },
   closeModal
 };
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
+  // Un clic parti pendant la scène de fin ne doit rien déclencher dans la fenêtre qui s'ouvre
+  if (G?.endT && performance.now() - G.endT < 450 && b.closest('#modalBox')) return;
   unlockAudio();
   ACT[b.dataset.act]?.(b, e);
   // Au clavier, la liste vient d'être redessinée : le focus revient sur le même choix
   if (e.detail === 0 && !b.getClientRects().length && [b, document.body, null].includes(document.activeElement)) {
-    const D = b.dataset, same = [...document.querySelectorAll(`[data-act="${D.act}"]`)].find(x => x.dataset.v === D.v && x.dataset.k === D.k && x.getClientRects().length);
+    const D = b.dataset, same = [...($('#modal').classList.contains('hidden') ? document : $('#modalBox')).querySelectorAll(`[data-act="${D.act}"]`)].find(x => x.dataset.v === D.v && x.dataset.k === D.k && x.getClientRects().length);
     (same || (document.body.dataset.screen === 'game' ? $('#board') : null))?.focus({ preventScroll: true });
   }
 });
@@ -1284,15 +1306,18 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && moda
 
 window.addEventListener('resize', () => { if (G?.analysis) drawGraph(); drawSpark(); });
 window.addEventListener('hashchange', joinFromHash);
-window.addEventListener('storage', e => { if (e.key !== 'echecs.v1' || !e.newValue || (G && !G.over)) return; store.sync(); applyTheme(); renderHome(); });
+window.addEventListener('storage', e => { if (e.key !== 'echecs.v1' || !e.newValue ) return; store.sync(); if (G && !G.over) return; applyTheme(); renderHome(); });
+window.addEventListener('beforeunload', e => { if (duo() && !G.over && G.chess.history().length > 1) e.preventDefault(); });
 window.addEventListener('pagehide', () => { saveGame(); if (online && G?.mode === 'online' && !G.over && G.chess.history().length > 1) online.send({ t: 'resign' }); closeOnline(); });
 
 // Pendule
 let lastLow = 0;
 setInterval(() => {
-  if (!G || G.over || !G.tc.base || !G.clockRunning || G.stalled) return;
+  if (!G || G.over || !G.tc.base || !G.clockRunning) return;
   const now = performance.now(), t = clockSide();
+  if (frozen()) { G.lastTick = now; return; }
   G.clock[t] -= now - G.lastTick; G.lastTick = now;
+  if (G.clock[t] <= 0 && G.mode === 'bot' && t !== G.myColor && now - G.moveT0 > 5000) { G.clock[t] = 1000; engineError(new Error('Le moteur ne répond pas')); return; }
   if (G.clock[t] <= 0) {
     G.clock[t] = 0;
     if (G.mode !== 'online' || t === G.myColor) {

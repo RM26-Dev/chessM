@@ -67,8 +67,8 @@
         </div>
       </div>
       <div class="lineup-wrap"><h2>Choisis ton adversaire</h2><div class="lineup" id="botGrid"></div></div>
-      <div class="cups-wrap" id="cupsWrap"><h2>Tournois</h2><div id="cups"></div></div>
       <div class="worlds-wrap"><h2>Change d'univers</h2><div class="world-row" id="worldRow"></div></div>
+      <div class="cups-wrap" id="cupsWrap"><h2>Tournois</h2><div id="cups"></div></div>
     </div>
 
     <!-- Apprendre -->
@@ -96,7 +96,7 @@
         <div class="opt"><p class="lab">Tu joues</p><div class="chips" data-fill="color"></div></div>
         <button class="btn primary wide cta" data-act="host">Créer le lien de défi</button>
       </div>
-      <div class="panel friend-panel duo"><h2>Jouer à deux ici</h2><p class="muted">Sur le même appareil, chacun son tour, avec le temps et la couleur choisis au-dessus.</p>
+      <div class="panel friend-panel duo"><h2>Jouer à deux ici</h2><p class="muted">Sur le même appareil, chacun son tour, avec le temps et la couleur choisis dans le cadre du lien.</p>
         <label class="ask-name">Prénom de l'autre joueur<input id="duoName" maxlength="16" autocomplete="off" placeholder="Invité"></label>
         <label class="duo-turn"><input type="checkbox" id="duoTurn"> Tourner le plateau à chaque coup</label>
         <button class="btn primary wide" data-act="duoStart">Jouer ensemble</button>
@@ -163,7 +163,7 @@
         <div class="pbar" id="barTop"></div>
         <div class="board-row">
           <div class="evalbar hidden" id="evalBar"><div class="fill" id="evalFill"></div><span id="evalTxt"></span></div>
-          <div class="frame"><div id="board"></div><button class="view-btn" data-act="camera"></button><button class="view-btn tune" data-act="tuneView">Réglages 3D</button></div>
+          <div class="frame"><div id="board"></div></div>
         </div>
         <div class="pbar" id="barBottom"></div>
       </div>
@@ -175,6 +175,7 @@
           <div class="mhead hidden" id="mhead"></div>
           <div class="moves" id="moves"></div>
           <form class="note-form hidden" id="noteForm" autocomplete="off"><label for="noteIn"></label><input id="noteIn" maxlength="8" autocapitalize="off" spellcheck="false"><button class="btn sm dark">Noter</button></form>
+          <div class="view-row"><button class="view-btn" data-act="camera"></button><button class="view-btn tune" data-act="tuneView">Réglages 3D</button></div>
           <div class="nav">
             <button data-act="first" aria-label="Début de la partie"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevrons-left"></use></svg><span>Début</span></button>
             <button data-act="prev" aria-label="Coup précédent"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevron-left"></use></svg><span>Avant</span></button>

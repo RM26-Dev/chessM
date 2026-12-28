@@ -100,6 +100,7 @@ export class Board {
   }
 
   setOrientation(c) {
+    this.endPromo?.();
     if (c === this.orientation) return;
     this.orientation = c; this.buildSquares();
     this.pcs.querySelectorAll('.pc').forEach(el => el.classList.add('snap'));
@@ -124,6 +125,7 @@ export class Board {
 
   // o: { move, reverse, lastMove, check }
   setPosition(fen, o = {}) {
+    this.endPromo?.();
     const keep = this.keepSel && this.selected;
     const want = this.parseFen(fen);
     const m = o.move;
@@ -330,12 +332,20 @@ export class Board {
   askPromo(color, to) {
     return new Promise(res => {
       const c = color === 'w' ? 'white' : 'black';
-      this.promoEl.innerHTML = ['q', 'n', 'r', 'b'].map(t => `<button class="piece ${NAMES[t]} ${c}" data-p="${t}" aria-label="${t}"></button>`).join('');
+      this.promoEl.innerHTML = ['q', 'n', 'r', 'b'].map(t => `<button class="piece ${NAMES[t]} ${c}" data-p="${t}" aria-label="${{ q: 'Dame', n: 'Cavalier', r: 'Tour', b: 'Fou' }[t]}"></button>`).join('');
       // Le choix s'ouvre sur la colonne du pion, dame sous le doigt
       const [x, y] = this.xy(to); this.promoEl.classList.toggle('col', !this.v3); this.promoEl.style.setProperty('--px', x);
       this.promoEl.querySelectorAll('button').forEach((b, i) => b.style.setProperty('--py', y < 4 ? i : 7 - i));
       this.promoEl.classList.remove('hidden');
-      const done = v => { this.promoEl.classList.add('hidden'); this.promoEl.onpointerdown = null; res(v); };
+      const done = v => { this.promoEl.classList.add('hidden'); this.promoEl.onpointerdown = this.promoEl.onkeydown = this.endPromo = null; this.el.focus({ preventScroll: true }); res(v); };
+      this.endPromo = () => done(null);
+      this.promoEl.onkeydown = e => {
+        const l = [...this.promoEl.children], i = l.indexOf(document.activeElement), k = e.key;
+        if (k === 'Escape') done(null); else if (k === 'Enter' || k === ' ') done(document.activeElement.dataset.p || 'q');
+        else if (/^Arrow|^Tab$/.test(k)) l[(i + (/Up|Left/.test(k) || e.shiftKey ? 3 : 1)) % 4].focus(); else return;
+        e.preventDefault(); e.stopPropagation();
+      };
+      this.promoEl.firstChild.focus({ preventScroll: true });
       this.promoEl.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); done(e.target.dataset?.p || null); };
     });
   }
