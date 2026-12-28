@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#173226">
+<meta name="theme-color" content="#1b2fa8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,18 +14,20 @@
 <meta name="apple-mobile-web-app-title" content="ChessM">
 <title>ChessM</title>
 <link rel="icon" href="icons/icon-192.png">
-<link rel="preload" href="fonts/cormorant-garamond-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree-var.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { document.documentElement.dataset.world = JSON.parse(localStorage.getItem('echecs.v1')).prefs.world || 'blocs'; } catch (_) { document.documentElement.dataset.world = 'blocs'; }</script>
 <script>
   // Filet de sécurité : si un vieux fichier en cache provoque une erreur, on recharge une seule fois
   addEventListener('error', function () { try { if (!sessionStorage.getItem('cm-reload')) { sessionStorage.setItem('cm-reload', '1'); setTimeout(function () { location.reload(); }, 300); } } catch (_) {} });
   addEventListener('load', function () { setTimeout(function () { try { sessionStorage.removeItem('cm-reload'); } catch (_) {} }, 5000); });
 </script>
 <link rel="stylesheet" href="lib/pieces.css">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/worlds.css?v=10">
 <script src="lib/peerjs.min.js" defer></script>
-<script type="module" src="js/app.js?v=9"></script>
+<script type="module" src="js/app.js?v=10"></script>
 </head>
-<body data-theme="bronze" data-screen="home">
+<body data-theme="auto" data-screen="home">
 <header class="topbar">
   <button class="brand" data-act="home" aria-label="ChessM, accueil">
     <span class="logo"><i class="piece knight white" aria-hidden="true"></i></span>
@@ -33,6 +35,7 @@
   </button>
   <nav class="tabbar" aria-label="Sections">
     <button data-act="tab" data-v="play"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#swords"></use></svg><span>Jouer</span></button>
+    <button data-act="tab" data-v="learn"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#graduation-cap"></use></svg><span>Apprendre</span></button>
     <button data-act="tab" data-v="puzzles"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#puzzle"></use></svg><span>Problèmes</span></button>
     <button data-act="tab" data-v="friend"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#users"></use></svg><span>Défier</span></button>
     <button data-act="tab" data-v="profile"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#user"></use></svg><span>Profil</span></button>
@@ -48,19 +51,26 @@
   <section id="home" class="screen">
     <!-- Jouer : le salon -->
     <div class="pane lobby" data-pane="play">
-      <div class="lobby-stage">
-        <div class="plate" id="oppPlate"></div>
-        <div class="frame"><div id="lboard"></div></div>
-        <div class="plate" id="mePlate"></div>
+      <div class="resume panel hidden" id="resume"></div>
+      <div class="stage">
+        <div class="rival" id="oppPiece"></div>
+        <div class="stage-copy">
+          <h1 id="oppName"></h1>
+          <p id="oppDesc"></p>
+          <div class="opt"><p class="lab">Temps par joueur</p><div class="chips" data-fill="tc"></div></div>
+          <div class="opt"><p class="lab">Tu joues</p><div class="chips" data-fill="color"></div></div>
+          <div class="modes" id="modeRow"></div>
+          <button class="btn primary wide cta" id="startBtn" data-act="start">Jouer</button>
+        </div>
       </div>
-      <div class="lobby-side panel">
-        <h1>Choisis ton adversaire</h1>
-        <p class="muted">Chaque partie compte pour ton classement.</p>
-        <div class="bot-list" id="botGrid" role="list"></div>
-        <div class="opt"><h3>Cadence</h3><div class="chips" data-fill="tc"></div></div>
-        <div class="opt"><h3>Tu joues</h3><div class="chips" data-fill="color"></div></div>
-        <button class="btn primary wide cta" id="startBtn" data-act="start">Commencer</button>
-      </div>
+      <div class="lineup-wrap"><h2>Choisis ton adversaire</h2><div class="lineup" id="botGrid"></div></div>
+      <div class="worlds-wrap"><h2>Change d'univers</h2><div class="world-row" id="worldRow"></div></div>
+    </div>
+
+    <!-- Apprendre -->
+    <div class="pane" data-pane="learn">
+      <div class="daily panel" id="notesCard"></div>
+      <div class="school"><h2>École des pièces</h2><p class="muted">Des mini-défis pour apprendre comment chaque pièce se déplace, sans connaître aucune règle.</p><div class="lessons" id="lessons"></div></div>
     </div>
 
     <!-- Problèmes -->
@@ -76,8 +86,8 @@
         <span class="friend-mark"><i class="piece knight white" aria-hidden="true"></i><i class="piece knight black" aria-hidden="true"></i></span>
         <h1>Défier un ami</h1>
         <p class="muted">Crée un lien privé et envoie-le par WhatsApp ou SMS. Ton ami l'ouvre et la partie commence en direct. Ces parties ne comptent pas pour le classement.</p>
-        <div class="opt"><h3>Cadence</h3><div class="chips" data-fill="tc"></div></div>
-        <div class="opt"><h3>Tu joues</h3><div class="chips" data-fill="color"></div></div>
+        <div class="opt"><p class="lab">Temps par joueur</p><div class="chips" data-fill="tc"></div></div>
+        <div class="opt"><p class="lab">Tu joues</p><div class="chips" data-fill="color"></div></div>
         <button class="btn primary wide cta" data-act="host">Créer le lien de défi</button>
       </div>
     </div>
@@ -117,6 +127,19 @@
     </div>
   </section>
 
+  <section id="learn" class="screen hidden">
+    <div class="game-layout">
+      <div class="board-col">
+        <div class="pz-top" id="learnTop"></div>
+        <div class="board-row"><div class="frame"><div id="sboard"></div></div></div>
+      </div>
+      <aside class="side">
+        <div class="panel explain" id="learnPanel"></div>
+        <div class="actions"><button class="btn" data-act="tab" data-v="learn">Retour</button></div>
+      </aside>
+    </div>
+  </section>
+
   <section id="game" class="screen hidden">
     <div class="game-layout">
       <div class="board-col">
@@ -129,6 +152,7 @@
       </div>
       <aside class="side">
         <div class="actions" id="actions"></div>
+        <div class="panel coach hidden" id="coach"></div>
         <div class="panel review hidden" id="review"></div>
         <div class="panel movecard">
           <div class="moves" id="moves"></div>
@@ -137,6 +161,7 @@
             <button data-act="prev" aria-label="Coup précédent"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevron-left"></use></svg></button>
             <button data-act="next" aria-label="Coup suivant"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg></button>
             <button data-act="last" aria-label="Dernier coup"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevrons-right"></use></svg></button>
+            <button data-act="v3d" id="btn3d" aria-label="Plateau réel en 3D"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#box"></use></svg></button>
             <button data-act="flip" aria-label="Retourner l'échiquier"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#arrow-up-down"></use></svg></button>
           </div>
         </div>

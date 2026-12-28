@@ -7,8 +7,8 @@ export function confetti(n = 120) {
   const dpr = devicePixelRatio || 1, W = innerWidth, H = innerHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   const x = cv.getContext('2d'); x.scale(dpr, dpr);
-  const acc = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#d4af37';
-  const cols = [acc, acc, '#fff6dc', '#ffffff', '#b9b2a2', acc];
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  const cols = [v('--acc'), v('--acc'), v('--light'), v('--dark'), v('--frame'), v('--best')];
   const ps = Array.from({ length: n }, () => ({
     x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
     s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[Math.floor(Math.random() * cols.length)]

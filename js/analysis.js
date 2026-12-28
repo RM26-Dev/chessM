@@ -4,12 +4,12 @@ import { Chess } from '../lib/chess.js';
 export const CLASSES = {
   brilliant:  { label: 'Brillant',          sym: '!!', color: '#1baca6' },
   great:      { label: 'Très bon coup',     sym: '!',  color: '#5c8bb0' },
-  best:       { label: 'Meilleur coup',     sym: '★',  color: '#81b64c' },
-  excellent:  { label: 'Excellent',         sym: '👍', color: '#96bc4b' },
-  good:       { label: 'Bon coup',          sym: '✓',  color: '#97af8b' },
+  best:       { label: 'Meilleur coup',     sym: '',  color: '#81b64c' },
+  excellent:  { label: 'Excellent',         sym: '', color: '#96bc4b' },
+  good:       { label: 'Bon coup',          sym: '',  color: '#97af8b' },
   inaccuracy: { label: 'Imprécision',       sym: '?!', color: '#f0c15c' },
   mistake:    { label: 'Erreur',            sym: '?',  color: '#e6912c' },
-  miss:       { label: 'Occasion manquée',  sym: '✗',  color: '#ee6b55' },
+  miss:       { label: 'Occasion manquée',  sym: '×',  color: '#ee6b55' },
   blunder:    { label: 'Gaffe',             sym: '??', color: '#ca3431' }
 };
 
@@ -25,7 +25,7 @@ export function evalText(ev) {
   return (v > 0 ? '+' : '') + v.toFixed(1);
 }
 
-async function evalPosition(engine, fen, opts) {
+export async function evalPosition(engine, fen, opts) {
   const c = new Chess(fen), turn = c.turn();
   if (c.isCheckmate()) return { wp: turn === 'w' ? 0 : 100, cp: turn === 'w' ? -10000 : 10000, mate: 0, best: null, secondWp: null };
   if (c.isStalemate() || c.isInsufficientMaterial()) return { wp: 50, cp: 0, mate: null, best: null, secondWp: null };
@@ -57,7 +57,7 @@ function isSacrifice(m) {
   return !def.length || minAtt < V[t];
 }
 
-function classifyMove(m, evB, evA, prevCls, prevMove) {
+export function classifyMove(m, evB, evA, prevCls, prevMove) {
   const pov = wp => (m.color === 'w' ? wp : 100 - wp);
   const before = pov(evB.wp), after = pov(evA.wp);
   const loss = Math.max(0, before - after);

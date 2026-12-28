@@ -1,4 +1,9 @@
-Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
+Copyright 2012 The Yeseva One Project Authors (lemonad@jovanny.ru), with Reserved Font Name "Yeseva".
+Copyright 2011 The Lemonada Project Authors (https://github.com/Gue3bara/Lemonada)
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

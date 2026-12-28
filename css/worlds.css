@@ -1,0 +1,94 @@
+/* Les quatre univers de ChessM */
+@font-face { font-family: "Unbounded"; font-weight: 800; font-display: swap; src: url("../fonts/unbounded-800.woff2") format("woff2"); }
+@font-face { font-family: "Yeseva One"; font-weight: 400; font-display: swap; src: url("../fonts/yeseva-one-400.woff2") format("woff2"); }
+@font-face { font-family: "Lemonada"; font-weight: 700; font-display: swap; src: url("../fonts/lemonada-700.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("../fonts/barlow-condensed-700.woff2") format("woff2"); }
+
+/* ---------- Blocs ---------- */
+:root, [data-world="blocs"] {
+  color-scheme: light;
+  --bg: #2a44dc; --on-bg: #fff; --on-bg-2: #dbe2ff; --bar: #1b2fa8; --bar-2: #2c42c4; --on-bar: #fff;
+  --panel: #fff; --panel-2: #ebeffd; --panel-3: #d5ddfa; --well: #ebeffd; --txt: #14173a; --txt-2: #50567f; --hair: #d9dff5; --off: #8087ad;
+  --acc: #ffd02e; --acc-ink: #14173a; --acc-txt: #1b2fa8; --sel: #14173a; --on-sel: #fff; --focus: #ff5a4d; --sel-dot: rgba(20,23,58,.55);
+  --light: #f1f4ff; --dark: #9fb2f7; --last: #ffd02e; --frame: #14173a; --coord: #fff;
+  --disp: "Unbounded", sans-serif; --disp-w: 800; --disp-ls: -.03em;
+  --r: 6px; --r-in: 6px; --rb: 99px; --rb-in: 6px; --r-stage: 6px 6px 120px 6px;
+  --rival: radial-gradient(circle at 0 100%, #ffd02e 0 46%, transparent 46.3%), radial-gradient(circle at 100% 0, #14173a 0 26%, transparent 26.3%), #ff5a4d;
+  --lift: none;
+}
+[data-world="blocs"] body { background: radial-gradient(circle at 0 100%, #ff5a4d 0 max(0px, calc(50vw - 575px)), transparent calc(max(0px, 50vw - 575px) + 1px)) fixed, radial-gradient(circle at 100% 40%, #3b55ee 0 260px, transparent 261px) fixed, var(--bg); }
+[data-world="blocs"] .chips[data-fill] { border-radius: 99px; }
+[data-world="blocs"] .chips[data-fill] .chip-btn { border-radius: 99px; }
+
+/* ---------- Théâtre d'ombres ---------- */
+[data-world="ombres"] {
+  color-scheme: dark;
+  --bg: #1c1b52; --on-bg: #fff3da; --on-bg-2: #cbc7ee; --bar: #12123a; --bar-2: #2a2970; --on-bar: #fff3da;
+  --panel: #2a2970; --panel-2: #37368a; --panel-3: #4a49a8; --well: #1c1b52; --txt: #fff3da; --txt-2: #d3cff3; --hair: #45449c; --off: #6f6dc0;
+  --acc: #ffb938; --acc-ink: #2a1238; --acc-txt: #ffce6e; --sel: #ffe7b8; --on-sel: #2a1238; --focus: #ff8f6b; --sel-dot: rgba(42,18,56,.6);
+  --good-t: #8be3ad; --mid-t: #ffcb7a; --bad-t: #ffa79a;
+  --light: #ffe0a0; --dark: #dc9440; --last: #fff6d0; --frame: #3a1a3c; --coord: #ffce6e;
+  --disp: "Yeseva One", serif; --disp-w: 400;
+  --r: 20px; --r-in: 12px; --rb: 12px; --rb-in: 9px; --r-stage: 200px 200px 20px 20px; --rf: 14px;
+  --rival: radial-gradient(ellipse 75% 70% at 50% 58%, #fff0c0 0, #ffb938 34%, #a4443f 68%, #3a1a3c 100%);
+  --lift: 0 14px 34px rgba(8,6,36,.4); --pc-shadow: drop-shadow(0 3px 2px rgba(60,20,20,.45));
+}
+[data-world="ombres"] body { background: radial-gradient(ellipse 60% 55% at 50% 38%, #46388a 0, transparent 100%) fixed, var(--bg); }
+/* Le rideau : des festons sous la barre */
+[data-world="ombres"] .topbar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 11px; background: radial-gradient(circle at 50% 0, var(--bar) 10.5px, transparent 11px) 50% 0 / 26px 11px repeat-x; pointer-events: none; }
+[data-world="ombres"] main { padding-top: 30px; }
+[data-world="ombres"] .stage-copy { text-align: center; }
+[data-world="ombres"] .stage-copy > p { margin-inline: auto; }
+[data-world="ombres"] .rival { min-height: 240px; }
+@media (min-width: 900px) { [data-world="ombres"] { --r-stage: 260px 20px 20px 260px; } [data-world="ombres"] .rival { min-height: 470px; } [data-world="ombres"] .stage-copy { text-align: left; } [data-world="ombres"] .stage-copy > p { margin-inline: 0; } }
+[data-world="ombres"] body[data-theme="auto"] .sqs::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, rgba(255,250,220,.5) 0, transparent 42%, rgba(110,30,50,.34) 100%); pointer-events: none; }
+
+/* ---------- Faïence ---------- */
+[data-world="faience"] {
+  color-scheme: light;
+  --bg: #d3ebe8; --on-bg: #123a6b; --on-bg-2: #36587a; --bar: #17508f; --bar-2: #2a66a8; --on-bar: #fff;
+  --panel: #fff; --panel-2: #e8f4f3; --panel-3: #cde5e5; --well: #e8f4f3; --txt: #123a6b; --txt-2: #46647f; --hair: #cfe3e6; --off: #7b95aa;
+  --acc: #f5b32b; --acc-ink: #2c1d00; --acc-txt: #17508f; --sel: #17508f; --on-sel: #fff; --focus: #c4541a; --sel-dot: rgba(18,58,107,.55);
+  --light: #fff; --dark: #8cc3da; --last: #f8c24e; --frame: #17508f; --coord: #fff;
+  --disp: "Lemonada", serif; --disp-w: 700; --disp-ls: -.02em;
+  --r: 16px; --r-in: 12px; --rb: 14px; --rb-in: 10px; --rf: 12px; --r-stage: 16px;
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23fff'/%3E%3Cg fill='none' stroke='%2317508f' stroke-width='3'%3E%3Ccircle cx='40' cy='40' r='30'/%3E%3Ccircle r='22'/%3E%3Ccircle cx='80' r='22'/%3E%3Ccircle cy='80' r='22'/%3E%3Ccircle cx='80' cy='80' r='22'/%3E%3C/g%3E%3Cpath d='M40 12c4 14 14 24 28 28-14 4-24 14-28 28-4-14-14-24-28-28 14-4 24-14 28-28z' fill='%238cc3da'/%3E%3Cpath d='M40 26c2 7 7 12 14 14-7 2-12 7-14 14-2-7-7-12-14-14 7-2 12-7 14-14z' fill='%23f5b32b'/%3E%3Cpath d='M0 0h12L0 12zM80 0v12L68 0zM0 80V68l12 12zM80 80H68l12-12z' fill='%2317508f'/%3E%3C/svg%3E");
+  --rival: radial-gradient(circle at 50% 50%, #fff 0 41%, #17508f 41.3% 43%, transparent 43.3%), var(--tile) 0 0 / 84px 84px;
+  --lift: 0 8px 22px rgba(18,58,107,.13);
+}
+[data-world="faience"] body { background: var(--bg); }
+[data-world="faience"] .topbar { padding-bottom: 16px; }
+[data-world="faience"] .topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: var(--tile) 50% 0 / 12px 12px; }
+[data-world="faience"] { --head-h: 66px; }
+[data-world="faience"] body[data-theme="auto"] .sq.dark { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.5' stroke-width='2.5'%3E%3Cpath d='M40 6c5 17 17 29 34 34-17 5-29 17-34 34C35 57 23 45 6 40 23 35 35 23 40 6z'/%3E%3Ccircle r='14'/%3E%3Ccircle cx='80' r='14'/%3E%3Ccircle cy='80' r='14'/%3E%3Ccircle cx='80' cy='80' r='14'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-world="faience"] body[data-theme="auto"] .sq.light { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg fill='%238cc3da' fill-opacity='.42'%3E%3Cpath d='M0 0h20C18 10 10 18 0 20zM80 0v20C70 18 62 10 60 0zM0 80V60c10 2 18 10 20 20zM80 80H60c2-10 10-18 20-20z'/%3E%3C/g%3E%3C/svg%3E"); }
+
+/* ---------- Expédition ---------- */
+[data-world="carte"] {
+  color-scheme: light;
+  --bg: #d9e2b8; --on-bg: #2b2a18; --on-bg-2: #4d4d30; --bar: #20503d; --bar-2: #2f6650; --on-bar: #fdfcf0;
+  --panel: #fdfcf0; --panel-2: #eff0da; --panel-3: #dde1bd; --well: #eff0da; --txt: #2b2417; --txt-2: #5f573f; --hair: #dcdcc0; --off: #8c876c;
+  --acc: #cf3827; --acc-ink: #fff; --acc-txt: #20503d; --sel: #20503d; --on-sel: #fdfcf0; --focus: #1a5fb0; --sel-dot: rgba(43,36,23,.5);
+  --light: #edf0d3; --dark: #9dbb80; --last: #f2b63c; --frame: #fdfcf0; --coord: #33291c;
+  --disp: "Barlow Condensed", sans-serif; --disp-w: 700;
+  --r: 3px; --r-in: 3px; --rb: 4px; --rb-in: 3px; --r-stage: 3px;
+  --rival: url("../img/contours.svg") 30% 40% / 720px, #9dbb80;
+  --lift: 0 2px 0 rgba(43,36,23,.16), 0 10px 24px rgba(43,36,23,.13); --pc-shadow: drop-shadow(2px 3px 1px rgba(43,36,23,.35));
+}
+[data-world="carte"] body { background: url("../img/contours.svg") 0 0 / 800px, var(--bg); }
+[data-world="carte"] :is(h1, .bilan h2, .daily h2, .modal-box h2) { font-size: 36px; }
+[data-world="carte"] .stage-copy h1 { font-size: clamp(48px, 8vw, 84px); }
+[data-world="carte"] :is(h2, .rv-top h2, .verdict h2) { font-size: 25px; }
+[data-world="carte"] :is(.brand-name, #nameInput, .pz-top > b) { font-size: 27px; }
+[data-world="carte"] .co-text { font-size: calc(var(--bs) / 14); }
+/* Cadre gradué, comme en bord de carte */
+[data-world="carte"] .frame::before { content: ""; position: absolute; inset: 0; pointer-events: none; padding: 5px; background: conic-gradient(#33291c 25%, #fdfcf0 0 50%, #33291c 0 75%, #fdfcf0 0) 0 0 / calc(var(--fs) / 12) calc(var(--fs) / 12); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); box-shadow: inset 0 0 0 1px #33291c; }
+[data-world="carte"] .coords .cf { bottom: 5px; height: calc(var(--fp) - 5px); }
+[data-world="carte"] .coords .cr { left: 5px; width: calc(var(--fp) - 5px); }
+[data-world="carte"] .frame { --fp: calc(var(--fs) * .044 + 5px); }
+[data-world="carte"] body[data-theme="auto"] .sqs::after { content: ""; position: absolute; inset: 0; background: url("../img/contours.svg") 20% 30% / 150%; pointer-events: none; }
+[data-world="carte"] .arrows line { stroke-dasharray: .24 .2; }
+@media (max-width: 599px) {
+  [data-world="blocs"] { --r-stage: 6px 6px 56px 6px; }
+  [data-world="blocs"] .chips[data-fill="tc"] { border-radius: 27px; }
+}

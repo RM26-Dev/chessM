@@ -37,7 +37,23 @@ export class Board {
     const f = this.orientation === 'w' ? x : 7 - x, r = this.orientation === 'w' ? 7 - y : y;
     return FILES[f] + (r + 1);
   }
-  sqFromEvent(e) {
+  // Vue réelle : le même échiquier, rendu en 3D
+  async set3d(on) {
+    this.want3d = on;
+    if (!on) { this.v3?.dispose(); this.v3 = null; this.el.classList.remove('real'); this.el.closest('.frame')?.classList.remove('real-frame'); return; }
+    if (this.v3) { this.applyHighlights(); return; }
+    const { View3D } = await import('./view3d.js?v=10');
+    if (!this.want3d || this.v3) return;
+    this.el.classList.add('real'); this.el.closest('.frame')?.classList.add('real-frame');
+    try { this.v3 = new View3D(this); } catch (e) { this.set3d(false); throw e; }
+    this.v3.orient(); this.v3.resize(); this.v3.sync(this.position); this.v3.highlight(); this.v3.arrows();
+  }
+  // Remet chaque pièce sur sa case (coup refusé ou annulé)
+  resettle() { for (const [sq, el] of this.pieces) this.place(el, sq); this.v3?.settle(); this.deselect(); this.applyHighlights(); }
+  setMarks(list) { this.marks = list || []; this.applyHighlights(); }
+
+  sqFromEvent(e, men) {
+    if (this.v3) return this.v3.pick(e, men);
     const r = this.el.getBoundingClientRect();
     return this.sqAt(Math.floor((e.clientX - r.left) / r.width * 8), Math.floor((e.clientY - r.top) / r.height * 8));
   }
@@ -71,6 +87,7 @@ export class Board {
     this.pcs.querySelectorAll('.pc').forEach(el => el.classList.add('snap'));
     for (const [sq, el] of this.pieces) this.place(el, sq);
     requestAnimationFrame(() => this.pcs.querySelectorAll('.snap').forEach(el => el.classList.remove('snap')));
+    this.v3?.orient();
     this.applyHighlights(); this.drawArrows(); this.drawBadge(); this.drawGhost();
   }
 
@@ -129,23 +146,27 @@ export class Board {
       this.place(el, sq); this.pcs.appendChild(el); this.pieces.set(sq, el);
     }
     this.position = want;
+    this.v3?.sync(want, o);
     if (!o.ghost) this.pcs.querySelectorAll('.pc.ghost').forEach(e => e.classList.remove('ghost'));
     else if (movedEl) movedEl.classList.add('ghost');
     this.el.classList.toggle('scenario', !!o.ghost);
-    this.hl = { last: o.lastMove ? [o.lastMove.from, o.lastMove.to] : [], check: o.check || null };
+    this.hl = { danger: o.danger || null, last: o.lastMove ? [o.lastMove.from, o.lastMove.to] : [], check: o.check || null };
     this.deselect();
     this.applyHighlights();
   }
 
   applyHighlights() {
-    for (const d of Object.values(this.sqEls)) d.classList.remove('last', 'check', 'sel', 'dest', 'cap', 'kbd');
+    for (const d of Object.values(this.sqEls)) d.classList.remove('last', 'check', 'danger', 'sel', 'dest', 'cap', 'kbd', 'mk-bad', 'mk-good');
+    for (const k of this.marks || []) this.sqEls[k.sq]?.classList.add(`mk-${k.kind}`);
     (this.hl.last || []).forEach(s => this.sqEls[s]?.classList.add('last'));
     if (this.hl.check) this.sqEls[this.hl.check]?.classList.add('check');
+    if (this.hl.danger) this.sqEls[this.hl.danger]?.classList.add('danger');
     if (this.cursor) this.sqEls[this.cursor]?.classList.add('kbd');
     if (this.selected) {
       this.sqEls[this.selected].classList.add('sel');
       for (const s of this.dests) this.sqEls[s].classList.add('dest', ...(this.position.has(s) ? ['cap'] : []));
     }
+    this.v3?.highlight();
   }
 
   setInteractive(color, legalFn) {
@@ -181,7 +202,8 @@ export class Board {
 
   down(e) {
     if (e.button > 0 || !this.promoEl.classList.contains('hidden')) return;
-    const sq = this.sqFromEvent(e); if (!sq) return;
+    const sq = this.sqFromEvent(e);
+    if (!sq) { if (this.v3) { this.orbit = [e.clientX, e.clientY]; try { this.el.setPointerCapture(e.pointerId); } catch {} } return; }
     if (this.selected && this.dests.has(sq)) { e.preventDefault(); this.tryMove(this.selected, sq); return; }
     const p = this.position.get(sq);
     if (this.interactive && p && p.color === this.interactive) {
@@ -190,33 +212,39 @@ export class Board {
       this.drag = { sq, el: this.pieces.get(sq), was, x: e.clientX, y: e.clientY, moved: false };
       try { this.el.setPointerCapture(e.pointerId); } catch {}
       e.preventDefault();
-    } else { this.deselect(); this.applyHighlights(); }
+    } else {
+      this.deselect(); this.applyHighlights();
+      if (this.v3) { this.orbit = [e.clientX, e.clientY]; try { this.el.setPointerCapture(e.pointerId); } catch {} }
+    }
   }
   move(e) {
+    if (this.orbit) { this.v3?.orbit(e.clientX - this.orbit[0], e.clientY - this.orbit[1]); this.orbit = [e.clientX, e.clientY]; return; }
     const d = this.drag; if (!d || !d.el) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
     d.moved = true;
+    if (this.v3) { this.v3.drag(d.sq, e); return; }
     const r = this.el.getBoundingClientRect(), s = r.width / 8;
     d.el.classList.add('dragging');
     d.el.style.translate = `${e.clientX - r.left - s / 2}px ${e.clientY - r.top - s / 2}px`;
   }
   up(e) {
+    this.orbit = null;
     const d = this.drag; if (!d) return;
     this.drag = null;
     if (d.el) d.el.classList.remove('dragging');
-    const sq = this.sqFromEvent(e);
+    const sq = this.sqFromEvent(e, false);
     if (d.moved) {
       if (sq && sq !== d.sq && this.dests.has(sq)) {
         d.el.classList.add('snap'); this.place(d.el, sq);
         this.tryMove(d.sq, sq);
         requestAnimationFrame(() => requestAnimationFrame(() => d.el.classList.remove('snap')));
       } else {
-        this.place(d.el, d.sq);
+        this.place(d.el, d.sq); this.v3?.settle();
         if (sq !== d.sq) { this.deselect(); this.applyHighlights(); }
       }
     } else if (d.was) { this.deselect(); this.applyHighlights(); }
   }
-  cancelDrag() { const d = this.drag; this.drag = null; if (d && d.el) { d.el.classList.remove('dragging'); this.place(d.el, d.sq); } }
+  cancelDrag() { this.orbit = null; this.v3?.settle(); const d = this.drag; this.drag = null; if (d && d.el) { d.el.classList.remove('dragging'); this.place(d.el, d.sq); } }
 
   tryMove(from, to) {
     const ms = this.legalFn(from).filter(m => m.to === to);
@@ -224,7 +252,7 @@ export class Board {
     if (ms[0].promotion) {
       this.askPromo(ms[0].color).then(p => {
         if (p) this.onMove({ from, to, promotion: p });
-        else { const el = this.pieces.get(from); if (el) this.place(el, from); this.deselect(); this.applyHighlights(); }
+        else { const el = this.pieces.get(from); if (el) this.place(el, from); this.v3?.settle(); this.deselect(); this.applyHighlights(); }
       });
     } else this.onMove({ from, to });
   }
@@ -241,16 +269,18 @@ export class Board {
 
   flash(sq, cls, ms = 1000) {
     const d = this.sqEls[sq]; if (!d) return;
+    this.v3?.flash(sq, cls, ms);
     d.classList.add(cls); setTimeout(() => d.classList.remove(cls), ms);
   }
 
   setArrows(list) { this.arrows = list || []; this.drawArrows(); }
   drawArrows() {
+    this.v3?.arrows();
     this.svg.innerHTML = this.arrows.map(a => {
       const [x1, y1] = this.xy(a.from), [x2, y2] = this.xy(a.to);
       const cx1 = x1 + .5, cy1 = y1 + .5, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
       const cx2 = x2 + .5 - dx / L * .35, cy2 = y2 + .5 - dy / L * .35;
-      return `<line x1="${cx1}" y1="${cy1}" x2="${cx2}" y2="${cy2}" stroke="${a.color}" stroke-width=".17" stroke-linecap="round" marker-end="url(#ah)" opacity=".85"/>`;
+      return `<line x1="${cx1}" y1="${cy1}" x2="${cx2}" y2="${cy2}" style="stroke:${a.color}" stroke-width=".17" stroke-linecap="round" marker-end="url(#ah)" opacity=".85"/>`;
     }).join('');
   }
 
@@ -278,8 +308,8 @@ export class Board {
     const b = this.badge;
     this.badgeEl.classList.toggle('hidden', !b);
     if (!b) return;
-    this.place(this.badgeEl, b.sq);
+    if (this.v3) { const [x, y] = this.v3.project(b.sq); this.badgeEl.style.translate = `${(x - .8) * 100}% ${(y - .3) * 100}%`; } else this.place(this.badgeEl, b.sq);
     const s = this.badgeEl.firstChild;
-    s.textContent = b.sym; s.style.background = b.color;
+    s.innerHTML = b.html; s.className = `badge ${b.cls || ''}`; s.style.background = b.color || '';
   }
 }

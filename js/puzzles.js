@@ -1,11 +1,11 @@
 // Problèmes : du jour, entraînement classé, survie (3 vies), contre-la-montre (3 min)
 // Base : lichess puzzle database (CC0)
 import { Chess } from '../lib/chess.js';
-import { Board } from './board.js?v=9';
-import { update, shown, provisional } from './rating.js?v=9';
-import { play } from './sound.js?v=9';
-import { confetti, shake } from './fx.js?v=9';
-import { ic } from './ui.js?v=9';
+import { Board } from './board.js?v=10';
+import { update, shown } from './rating.js?v=10';
+import { play } from './sound.js?v=10';
+import { confetti, shake } from './fx.js?v=10';
+import { ic } from './ui.js?v=10';
 
 const THEMES = {
   mateIn1: 'Mat en 1', mateIn2: 'Mat en 2', mateIn3: 'Mat en 3', mateIn4: 'Mat en 4', mate: 'Mat',
@@ -199,23 +199,23 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     else if (Z.done && Z.failed) status = '<b class="ko">Voici la solution</b>';
     else if (Z.failed) status = '<b class="ko">Ce n\'est pas le bon coup. Réessaie !</b>';
     else if (Z.busy && Z.step === 0) status = '<span class="muted">Regarde le coup de l\'adversaire…</span>';
-    else status = `<span class="turn ${Z.color}"></span> Trouve le meilleur coup pour les <b>${side}</b>${mate ? ` — <b>mat en ${mate[1]}</b>` : ''}`;
+    else status = `<span class="turn ${Z.color}"></span> Trouve le meilleur coup pour les <b>${side}</b>${mate ? `, <b>mat en ${mate[1]}</b>` : ''}`;
     $('#pzStatus').innerHTML = status;
 
     let stats = '';
     const R = store.d.ratings.puzzle;
     if (P.mode === 'survival') stats = `<span class="hearts" aria-label="${P.lives} vie${P.lives > 1 ? 's' : ''}">${ic('heart', 'full').repeat(P.lives)}${ic('heart', 'lost').repeat(3 - P.lives)}</span><span class="pz-score">${P.score}</span>`;
-    else if (P.mode === 'chrono') stats = `<span class="pz-clock" id="pzClock">${fmt(P.endAt - performance.now())}</span><span class="pz-score">${P.score}</span>${P.errors ? `<span class="ko">✗${P.errors}</span>` : ''}`;
-    else if (P.mode === 'rated') stats = `<span class="pz-rating">${ic('puzzle')} ${shown(R)}${provisional(R) ? '?' : ''}${Z.delta != null ? ` <i class="${Z.delta >= 0 ? 'up' : 'down'}">${Z.delta >= 0 ? '+' : ''}${Z.delta}</i>` : ''}</span>`;
+    else if (P.mode === 'chrono') stats = `<span class="pz-clock" id="pzClock">${fmt(P.endAt - performance.now())}</span><span class="pz-score">${P.score}</span>${P.errors ? `<span>${P.errors > 1 ? `${P.errors} erreurs` : '1 erreur'}</span>` : ''}`;
+    else if (P.mode === 'rated') stats = `<span class="pz-rating">${ic('puzzle')} ${shown(R)}${Z.delta != null ? ` <i class="${Z.delta >= 0 ? 'up' : 'down'}">${Z.delta >= 0 ? '+' : ''}${Z.delta}</i>` : ''}</span>`;
     else stats = `<span class="pz-streak" title="Série de jours">${ic('flame')} ${currentStreak(store.d.daily)}</span>`;
     $('#pzTop').innerHTML = `<b>${ic(MODES[P.mode].icon)} ${MODES[P.mode].title}</b><div class="pz-stats">${stats}</div>`;
 
     const themes = Z.pz[4].split(' ').map(t => THEMES[t]).filter(Boolean);
     const daily = P.mode === 'daily' ? store.d.daily.done[dayKey()] : null;
     $('#pzPanel').innerHTML = `
-      <div class="pz-info"><span>Difficulté</span><b>${P.mode === 'survival' || P.mode === 'chrono' ? '—' : Z.pz[3]}</b></div>
+      <div class="pz-info"><span>Difficulté</span><b>${P.mode === 'survival' || P.mode === 'chrono' ? 'Progressive' : Z.pz[3]}</b></div>
       ${Z.done ? `<div class="pz-themes">${themes.map(t => `<span>${t}</span>`).join('')}</div>` : '<p class="muted small">Les thèmes du problème s\'affichent une fois terminé.</p>'}
-      ${P.mode === 'daily' ? `<p class="muted small">${daily ? 'Problème du jour déjà joué — reviens demain pour le suivant !' : 'Un nouveau problème chaque jour, le même pour toute la famille. Réussis-le pour garder ta série.'}</p>` : ''}
+      ${P.mode === 'daily' ? `<p class="muted small">${daily ? 'Problème du jour déjà joué. Le suivant arrive demain.' : 'Un nouveau problème chaque jour, le même pour toute la famille. Réussis-le pour garder ta série.'}</p>` : ''}
       ${P.mode === 'survival' ? '<p class="muted small">Les problèmes deviennent de plus en plus durs. 3 erreurs et c\'est fini !</p>' : ''}
       ${P.mode === 'chrono' ? '<p class="muted small">Un maximum de problèmes en 3 minutes. Chaque erreur coûte 10 secondes.</p>' : ''}
       <a class="muted small" href="https://lichess.org/training/${esc(Z.pz[0])}" target="_blank" rel="noopener noreferrer">Problème n° ${esc(Z.pz[0])} (base lichess)</a>`;
@@ -243,5 +243,5 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
   }
   function skip() { if (P && !P.over && Z && !Z.busy) { P.errors++; P.endAt -= 10000; next(); } }
 
-  return { open, close, next, hint, giveUp, skip, get active() { return !!P; }, get state() { return { P, Z }; } };
+  return { board, open, close, next, hint, giveUp, skip, get active() { return !!P; }, get state() { return { P, Z }; } };
 }
