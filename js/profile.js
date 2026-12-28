@@ -77,9 +77,10 @@ export function createProfile({ $, store, modal, onChange, name }) {
   function draw() {
     const pet = who === 'pet', box = $('#modalBox'), at = open() ? box.querySelector('.set-body').scrollTop : 0, tabs = pet ? TABS.slice(0, 5) : TABS;
     if (!tabs.some(t => t[0] === tab)) tab = 'kind';
-    if (!open()) modal(`<div class="settings-modal editor"><div class="set-head"><h2></h2><button class="icon-btn" data-act="closeModal" aria-label="Fermer">${ic('x')}</button></div><div class="set-tabs" role="tablist"></div><div class="set-main"><div class="set-view"><div class="pcard" id="edCard"></div><button class="btn" data-act="shuffle">${ic('refresh-cw')} Au hasard</button></div><div class="set-body"></div></div></div>`);
+    if (!open()) modal(`<div class="settings-modal editor"><div class="set-head"><h2></h2><button class="icon-btn" data-act="closeModal" aria-label="Fermer">${ic('x')}</button></div><div class="set-tabs" role="tablist"></div><div class="set-main"><div class="set-view"><div class="pcard" id="edCard"></div><button class="btn" data-act="shuffle">${ic('refresh-cw')} Au hasard</button>${pet ? `<button class="btn" data-act="petToggle" aria-pressed="${store.d.prefs.pet}"></button>` : ''}</div><div class="set-body"></div></div></div>`);
     box.querySelector('.set-head h2').textContent = pet ? 'Ta mascotte' : 'Ton personnage';
     box.querySelector('.set-tabs').innerHTML = tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" data-act="edTab" data-v="${k}">${l}</button>`).join('');
+    const pt = box.querySelector('[data-act=petToggle]'); if (pt) pt.textContent = store.d.prefs.pet ? 'Retirer la mascotte' : 'Remettre la mascotte';
     card(); const b = box.querySelector('.set-body'); b.innerHTML = VIEW[tab](); b.scrollTop = at;
   }
   function card() {

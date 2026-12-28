@@ -186,8 +186,9 @@ export class Board {
     this._fx = setTimeout(() => {
       if (!this.el.isConnected || !this.el.offsetWidth) return;
       const at = this.center(m.to), big = 'qr'.includes(m.captured || '-');
-      if (m.promotion) burst(...at, 34, 1.5);
-      else if (m.captured) { burst(...at, big ? 26 : 13, big ? 1.3 : .9); if (big) shake(this.el.closest('.frame')); }
+      const mine = !this.cheer || m.color === this.cheer;
+      if (m.promotion && mine) burst(...at, 34, 1.5);
+      else if (m.captured) { if (mine) burst(...at, big ? 26 : 13, big ? 1.3 : .9); if (big) shake(this.el.closest('.frame')); }
       else if (/[kq]/.test(m.flags || '')) burst(...at, 14, .8);
       if (o.check && !cl.contains('no-ring')) this.wave(o.check);
     }, look.speed * .8);

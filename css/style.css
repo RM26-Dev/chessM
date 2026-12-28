@@ -802,7 +802,7 @@ button.tit { min-height: 32px; } button.tit:hover { background: color-mix(in srg
 .cup-txt { padding: 14px 16px 16px; display: flex; flex-direction: column; } .cup-txt p { margin: 4px 0 0; } .cup-meta { font-size: 14px; color: var(--txt-2); } .cup-txt .btn { margin-top: auto; } .cup-txt p:last-of-type { margin-bottom: 12px; }
 .cup-live { margin-bottom: 12px; }
 .cup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .cup-head > div:nth-child(2) { flex: 1 1 240px; } .cup-head p { margin: 3px 0 0; } .cup-head .trophy { width: 64px; height: 64px; }
-.bracket { display: grid; grid-template-columns: repeat(3, minmax(158px, 1fr)) 128px; gap: 14px; margin-top: 16px; overflow-x: auto; padding-bottom: 6px; }
+.bracket { display: grid; grid-template-columns: repeat(3, minmax(var(--brw, 158px), 1fr)) 128px; gap: 14px; margin-top: 16px; overflow-x: auto; padding-bottom: 6px; }
 .br-col { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; } .br-col h3 { margin: 0; flex: none; }
 .br-match { display: grid; gap: 2px; padding: 4px; border-radius: var(--r-in); background: var(--panel-2); }
 .br-p { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 2px 8px 2px 4px; border-radius: var(--rb-in); } .br-p .ava { width: 34px; height: 34px; } .br-p b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .br-p small { margin-left: auto; font-size: 13px; color: var(--txt-2); }
@@ -894,3 +894,33 @@ body:not([data-screen="home"]) .amb, .no-amb .amb { display: none; }
 @keyframes beam { to { transform: translateY(calc(-100dvh - 260px)); } }
 [data-world="carte"] .amb i { border-radius: 100% 0; background: #6d8f4e; opacity: .28; animation-direction: reverse; } [data-world="faience"] .amb i { background: var(--tile) 0 0 / 100%; opacity: .3; border-radius: 6px; } [data-world="club"] .amb i { display: none; }
 @media (prefers-reduced-motion: reduce) { .amb, .wave, .trail, .tapfx { display: none; } .edge, .clock { animation: none !important; } .ava-frame { animation: none !important; } }
+
+/* ---------- Confort en partie ---------- */
+.nav { flex: none; }
+.coach-pet { display: none; }
+.ask-name { display: grid; gap: 6px; margin: 4px 0 16px; font-weight: 600; text-align: left; }
+.ask-name input { min-height: 48px; padding: 8px 14px; border: 2px solid var(--hair); border-radius: var(--rb-in); background: var(--panel-2); color: inherit; font: inherit; }
+.friend-panel.duo { margin-top: 12px; } .friend-panel.duo .muted { margin: 4px 0 14px; }
+.duo-turn { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 10px; font-weight: 600; } .duo-turn input { width: 22px; height: 22px; accent-color: var(--acc); }
+.modal.aside { background: rgba(12,10,28,.28); }
+@media (min-width: 900px) {
+  .moves { min-height: 0; } .reviewing .movecard { flex: 0 0 172px; min-height: 172px; } .reviewing .mhead { display: none; }
+  .modal.aside { justify-content: flex-end; padding-right: max(20px, calc((100vw - var(--bs) - var(--sw)) / 2 - 12px)); } .modal.aside .modal-box { max-width: var(--sw); }
+  body[data-side="left"] .modal.aside { justify-content: flex-start; padding-left: max(20px, calc((100vw - var(--bs) - var(--sw)) / 2 - 12px)); }
+  .endrow .actions { align-self: flex-end; }
+  .endrow .bubble { left: 98px; bottom: 52px; max-width: calc(var(--sw) - 110px); padding: 6px 13px; }
+}
+@media (max-width: 899px) {
+  .bracket { --brw: 124px; } #oppPiece { display: none; }
+  .lineup-wrap { order: -1; margin: 0 0 14px; } .pane:not(.hidden)[data-pane="play"] { display: flex; flex-direction: column; }
+  .editor .card-id { margin-top: -20px !important; }
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  body[data-screen="game"]:not(.reviewing) .movecard { order: -1; }
+  body[data-screen="game"]:not(.reviewing) .moves { display: flex; max-height: none; min-height: 46px; padding: 2px 4px; overflow: auto hidden; scrollbar-width: none; }
+  body[data-screen="game"]:not(.reviewing) .moves > .center { margin: auto; }
+  body[data-screen="game"]:not(.reviewing) .mrow { display: flex; flex: none; padding: 0; background: none; } body[data-screen="game"]:not(.reviewing) .mnum { padding: 0 2px 0 8px; }
+  body[data-screen="game"]:not(.reviewing) .mhead { display: none; }
+  body:has(#coach:not(.hidden)) .endrow .pet { display: none; }
+  .coach-pet { display: block; width: 46px; height: 46px; flex: none; margin: -4px 0; } .coach-pet + .ic { display: none; }
+}

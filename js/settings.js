@@ -6,7 +6,7 @@ import { ic } from './ui.js?v=12';
 export const DEFAULTS = {
   accent: 'auto', tint: 'all', anim: true, speed: 'normal', pieces: 'world',
   fx: true, ring: true, trail: true, page: true, click: true, amb: true, intro: true, endfx: true, foeTalk: true, pet: true, emotes: true,
-  lowfx: true, lowAt: 20, side: 'right', sidew: 'm', times: true, noticeAt: 'top', premany: true, psize: 94, deco: false, coords: 'in', bsize: 100, sqb: 100, sqc: 100, lite: '#eeeed2', dark: '#6f8f5c',
+  duoTurn: false, lowfx: true, lowAt: 20, side: 'right', sidew: 'm', times: true, noticeAt: 'top', premany: true, psize: 94, deco: false, coords: 'in', bsize: 100, sqb: 100, sqc: 100, lite: '#eeeed2', dark: '#6f8f5c',
   showLast: true, dests: true, input: 'both', premove: true, retake: false, queen: false, askResign: true, why: true, notice: true,
   voice: true, vvol: 90, volume: 100, low: true, expert: false,
   light3d: 100, contrast3d: 100, tilt: 58, skin3d: 'world', decor: false, hq: true

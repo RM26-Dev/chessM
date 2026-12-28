@@ -100,10 +100,11 @@ function toast(msg, ms = 2600) {
 // Question posée pendant la partie, sans recouvrir l'échiquier
 function ask(html) { const a = $('#ask'); a.innerHTML = html; a.classList.toggle('hidden', !html); }
 let lastFocus = null;
-function modal(html) {
+function modal(html, cls = '') {
+  $('#modal').className = `modal hidden ${cls}`;
   if ($('#modal').classList.contains('hidden')) lastFocus = document.activeElement;
   $('#modalBox').innerHTML = html; $('#modal').classList.remove('hidden');
-  requestAnimationFrame(() => $('#modalBox').querySelector('button, a, input')?.focus({ preventScroll: true }));
+  requestAnimationFrame(() => ($('#modalBox').querySelector('button, a') || $('#modalBox').querySelector('input'))?.focus({ preventScroll: true }));
 }
 function closeModal() {
   if ($('#modal').classList.contains('hidden')) return;
@@ -157,6 +158,7 @@ function applyTheme() {
 }
 function announce(m, chess, bd) {
   const co = detect(m, chess); if (!co) return;
+  if (bd === board && G && !duo() && m.color !== G.myColor && m.captured && /captur/.test(co.text)) co.text = co.say = `Ta ${m.captured === 'q' ? 'dame' : 'tour'} est prise${chess.inCheck() ? ', échec !' : ''}`;
   if (store.d.prefs.notice) bd.callout(co.text, co.icon);
   speak(co.say);
   srSay(co.text);
@@ -266,13 +268,13 @@ const START = {
   zero: { bot: 0, tc: '0', coach: true, tab: 'learn' }, bases: { bot: 1, tc: '0', coach: true, tab: 'play' }, joueur: { bot: 3, tc: '10+0', coach: false, tab: 'play' }
 };
 function welcome() {
-  modal(`<h2>Tu sais jouer aux échecs ?</h2><p>On prépare le jeu pour toi. Tout reste modifiable.</p><div class="btn-col">
+  modal(`<h2>Tu sais jouer aux échecs ?</h2><p>On prépare le jeu pour toi. Tout reste modifiable.</p><label class="ask-name">Ton prénom ou pseudo<input id="firstName" maxlength="16" autocomplete="off" placeholder="Facultatif"></label><div class="btn-col">
     <button class="btn" data-act="level" data-v="zero">Non, je pars de zéro</button>
     <button class="btn" data-act="level" data-v="bases">Je connais les règles</button>
     <button class="btn" data-act="level" data-v="joueur">Oui, je joue souvent</button></div>`);
 }
 function setLevel(v) {
-  const s = START[v], d = store.d; closeModal();
+  const s = START[v], d = store.d, nm = $('#firstName')?.value.trim(); if (nm) d.name = nm.slice(0, 16); closeModal();
   Object.assign(d, { bot: s.bot, tc: s.tc, tab: s.tab, welcomed: true }); d.prefs.coach = s.coach;
   if (!d.ratings.puzzle.n) d.ratings.puzzle = newRating({ zero: 450, bases: 650, joueur: 1100 }[v]);
   store.save(); renderHome();
@@ -332,14 +334,14 @@ function newGame(o) {
     if (G.mode === 'bot' && !c.isGameOver() && c.turn() !== G.myColor && !G.pending) scheduleBot();
     if (!o.resume && !G.irl) { pet.react('start'); if (G.mode === 'bot') setTimeout(() => G === g && !G.over && pet.foe('start', foeSay), 900); }
   };
-  pet.draw();
+  pet.draw(); board.cheer = duo() ? null : G.myColor;
   if (!o.resume && store.d.prefs.intro && !still()) { G.intro = true; versus(go); } else go();
 }
 // Face à face avant la partie
 function versus(done) {
   const o = G.opp, mine = G.myColor === 'w' ? 'les blancs' : 'les noirs';
   const side = (look, name, sub, cls) => `<div class="vs-side ${cls}">${drawChar(look, { bg: false })}<b>${esc(name)}</b><small>${esc(sub)}</small></div>`;
-  scene(`${side(store.d.card.look, store.d.name, `Tu as ${mine}`, 'me')}<span class="vs-mark">VS</span>${side(foeLook(), o.name, G.cup ? ROUNDS[cup.round()] : o.elo ? `Niveau ${o.elo}` : TITLES[o.card?.title || 'nouveau'][0], 'foe')}${G.cup ? `<p class="vs-cup">${cup.info().name}</p>` : ''}`, 'vs', 2100, done);
+  scene(`${side(store.d.card.look, store.d.name, duo() ? `Joue ${mine}` : `Tu as ${mine}`, 'me')}<span class="vs-mark">VS</span>${side(foeLook(), o.name, G.cup ? ROUNDS[cup.round()] : duo() ? `Joue ${G.myColor === 'w' ? 'les noirs' : 'les blancs'}` : o.elo ? `Niveau ${o.elo}` : TITLES[o.card?.title || 'nouveau'][0], 'foe')}${G.cup ? `<p class="vs-cup">${cup.info().name}</p>` : ''}`, 'vs', 2100, done);
 }
 const foeLook = () => (G.opp.card ? G.opp.card.look : castOf(G.opp.name));
 const foeSay = (mood, text) => { if (!G) return; G.foeMood = mood; G.foeText = text; renderBars(); };
@@ -350,12 +352,18 @@ function startBot(i) {
 }
 
 function canPlay() {
-  return G && !G.over && !G.firing && G.viewPly === G.chess.history().length && G.chess.turn() === G.myColor && (G.mode !== 'online' || G.connected);
+  return G && !G.over && !G.firing && G.viewPly === G.chess.history().length && (duo() || G.chess.turn() === G.myColor) && (G.mode !== 'online' || G.connected);
+}
+// À deux sur le même appareil : chacun son tour
+const duo = () => G?.mode === 'duo';
+function startDuo(my) {
+  const name = (store.d.duo || '').trim() || 'Invité';
+  newGame({ mode: 'duo', myColor: my || pickColor(), opp: { name, color: '#ff9f43' } });
 }
 
 // Coups d'avance : gardés jusqu'à la réponse de l'adversaire, puis joués l'un après l'autre tant qu'ils restent légaux
 function canPre() {
-  return G && !G.over && !G.firing && store.d.prefs.premove && !G.irl && !G.coached && !G.scn && G.viewPly === G.chess.history().length && G.chess.turn() !== G.myColor && (G.mode !== 'online' || G.connected);
+  return G && !G.over && !G.firing && store.d.prefs.premove && !duo() && !G.irl && !G.coached && !G.scn && G.viewPly === G.chess.history().length && G.chess.turn() !== G.myColor && (G.mode !== 'online' || G.connected);
 }
 function prepare(mv) {
   if (!store.d.prefs.premany) G.pre = [];
@@ -384,7 +392,7 @@ async function userMove(mv) {
   if (best === uci) return playMove(mv);
   render();
   board.resettle(); board.setArrows([{ ...w.threat, color: 'var(--threat)' }]); G.risky = mv; play('notify');
-  modal(`<h2>Tu es sûr ?</h2><p>${w.text}</p><div class="btn-col"><button class="btn primary" data-act="rethink">Chercher un autre coup</button><button class="btn" data-act="riskIt">Jouer quand même</button></div>`);
+  modal(`<h2>Tu es sûr ?</h2><p>${w.text}</p><div class="btn-col"><button class="btn primary" data-act="rethink">Chercher un autre coup</button><button class="btn" data-act="riskIt">Jouer quand même</button></div>`, 'aside');
 }
 const clockSide = () => (G.pending ? G.myColor : G.chess.turn());
 // Comme en club : le tour ne passe qu'une fois la pendule enfoncée
@@ -423,7 +431,7 @@ function renderCoach() {
   const text = h?.busy ? 'Je regarde la position…' : h?.level ? hintText(h.fen, h.best, h.level)
     : G.vision ? 'En rouge, tes pièces en danger. En vert, celles que tu peux prendre.'
     : !G.chess.history().length ? 'Je te préviens si une pièce risque d\'être perdue.' : mine ? 'À toi de jouer.' : `${G.opp.name} réfléchit.`;
-  el.innerHTML = `<p class="coach-say">${ic('shield')}<span>${text}</span></p><div class="btn-row">
+  el.innerHTML = `<p class="coach-say">${store.d.prefs.pet ? drawChar(store.d.pet.look, { bg: false, cls: 'coach-pet' }) : ''}${ic('shield')}<span>${text}</span></p><div class="btn-row">
     <button class="btn sm" data-act="hintGame" ${mine && !h?.busy && (h?.level || 0) < 3 ? '' : 'disabled'}>${h?.level ? 'Plus précis' : 'Indice'}</button>
     <button class="btn sm ${G.vision ? 'dark' : ''}" data-act="vision" aria-pressed="${G.vision}">Dangers</button>
     <button class="btn sm" data-act="undoMove" ${mine && G.chess.history().length > 1 ? '' : 'disabled'}>Reprendre</button></div>`;
@@ -451,8 +459,9 @@ function playMove(mv, remote = false) {
   if (!G.irl) announce(m, G.chess, board);
   saveGame();
   if (checkEnd()) return true;
-  if (!G.irl) { const ev = eventOf(m, G.chess, G.myColor); pet.react(ev); if (G.mode === 'bot') pet.foe(ev, foeSay); }
-  if (m.color !== G.myColor) pet.think();
+  if (duo() && store.d.prefs.duoTurn) setTimeout(() => { if (duo() && !G.over && board.orientation !== G.chess.turn()) { board.setOrientation(G.chess.turn()); render(); } }, 650);
+  if (!G.irl && !duo()) { const ev = eventOf(m, G.chess, G.myColor); pet.react(ev); if (G.mode === 'bot') pet.foe(ev, foeSay); }
+  if (m.color !== G.myColor && !duo()) pet.think();
   if (G.firing) firePre();
   if (G.mode === 'bot' && G.chess.turn() !== G.myColor && !G.pending) scheduleBot();
   return true;
@@ -499,7 +508,7 @@ function timeout(color) {
 // result: 'w' | 'b' | 'draw' | 'none'
 function endGame(result, reason) {
   if (!G || G.over) return;
-  G.pre = []; G.firing = false; ask(''); dropScene();
+  const c0 = G.chess; G.pre = []; G.firing = false; ask(''); dropScene();
   G.over = true; G.result = result; G.reason = reason; G.thinking = false; G.pending = false; if (G.mode === 'bot') dropSaved();
   if (G.rated && result !== 'none') {
     const d = store.d, score = result === 'draw' ? 0.5 : result === G.myColor ? 1 : 0;
@@ -509,7 +518,7 @@ function endGame(result, reason) {
     d.games++; d[score === 1 ? 'w' : score === 0 ? 'l' : 'd']++;
     store.save(); renderHome();
   }
-  if (result !== 'none' && G.chess.history().length > 1) {
+  if (result !== 'none' && !duo() && G.chess.history().length > 1) {
     const H = store.d.history ||= [];
     H.unshift({ times: G.times, t: Date.now(), opp: G.opp.name, my: G.myColor, res: result, why: reason + (G.coached ? ', avec le coach' : ''), moves: hist().map(m => m.lan).join(' ') });
     H.length = Math.min(H.length, 30); store.save();
@@ -518,43 +527,48 @@ function endGame(result, reason) {
   play(won ? 'win' : result === 'draw' || result === 'none' ? 'end' : 'lose');
   const S = store.d.stats, g = G;
   if (result !== 'none') {
-    if (won && !G.coached) { S.wins++; if (G.bot) S.beat = Math.max(S.beat, G.bot.elo); }
-    if (won && G.chess.isCheckmate()) S.mates++;
+    if (won && !duo()) S.wins++;
+    if (won && !G.coached) { if (G.bot) S.beat = Math.max(S.beat, G.bot.elo); }
+    if (won && !duo() && G.chess.isCheckmate()) S.mates++;
     if (G.mode === 'online') S.online++;
   }
   if (G.cup) { if (won) cup.settle(true); else if (result === 'draw') cup.drawn(); else cup.settle(false); G.cupWon = won && !cup.alive(); }
   G.titles = newTitles(store.d); store.save(); renderHome();
   render();
   const mood = result === 'draw' ? 'draw' : won ? 'won' : 'lost';
-  pet.quiet(); if (result !== 'none') { pet.react(mood, true); if (G.mode === 'bot') pet.foe(mood, foeSay); }
-  if (won) setTimeout(confetti, 350);
+  pet.quiet(); if (result !== 'none' && !duo()) { pet.react(mood, true); if (G.mode === 'bot') pet.foe(mood, foeSay); }
+  if (won || (duo() && result !== 'draw' && result !== 'none')) setTimeout(confetti, 350);
+  // Le temps de voir la position finale
+  const look = c0.isCheckmate() ? 1900 : c0.isGameOver() ? 1300 : 650;
   const modalAfter = () => { if (G === g) showEndModal(); };
-  if (result === 'none' || !store.d.prefs.endfx || still()) setTimeout(modalAfter, 700);
-  else setTimeout(() => G === g && ending(mood, modalAfter), 650);
+  if (result === 'none' || !store.d.prefs.endfx || still()) setTimeout(modalAfter, look);
+  else setTimeout(() => G === g && ending(mood, modalAfter), look);
 }
 // Scène de fin, passée d'un toucher
 function ending(mood, done) {
   const me = store.d.card.look, foe = foeLook(), one = (l, m, c) => `<div class="fin-ch ${c}">${drawChar(l, { bg: false, mood: m })}</div>`;
-  const word = G.cupWon ? 'Champion !' : { won: 'Victoire !', lost: 'Défaite', draw: 'Égalité !' }[mood];
+  if (duo()) mood = G.result === 'draw' ? 'draw' : 'won';
+  const [win, los] = duo() && G.result !== G.myColor ? [foe, me] : [me, foe];
+  const word = duo() && mood === 'won' ? `Bravo ${G.result === G.myColor ? store.d.name : G.opp.name} !` : G.cupWon ? 'Champion !' : { won: 'Victoire !', lost: 'Défaite', draw: 'Égalité !' }[mood];
   const letters = [...word].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
   if (mood === 'won') setTimeout(() => confetti(160), 500);
-  scene(`<div class="fin-rays"></div>${G.cupWon ? `<div class="fin-cup">${trophy(cup.info().col)}</div>` : ''}<p class="fin-word" aria-label="${word}">${letters}</p><div class="fin-row">${mood === 'draw' ? one(me, 'joie', 'a') + one(foe, 'joie', 'b') : mood === 'won' ? one(foe, 'triste', 'small') + one(me, 'amour', 'hero') : one(me, 'triste', 'sad') + one(foe, 'joie', 'small')}</div>${mood === 'lost' ? `<div class="fin-rain">${'<i></i>'.repeat(14)}</div>` : ''}<p class="fin-skip">Touche pour passer</p>`, `fin ${mood}`, G.cupWon ? 4200 : 2800, done);
+  scene(`<div class="fin-rays"></div>${G.cupWon ? `<div class="fin-cup">${trophy(cup.info().col)}</div>` : ''}<p class="fin-word" aria-label="${word}">${letters}</p><div class="fin-row">${mood === 'draw' ? one(me, 'joie', 'a') + one(foe, 'joie', 'b') : mood === 'won' ? one(los, 'triste', 'small') + one(win, 'amour', 'hero') : one(me, 'triste', 'sad') + one(foe, '', 'small')}</div>${mood === 'lost' ? `<div class="fin-rain">${'<i></i>'.repeat(14)}</div>` : ''}<p class="fin-skip">Touche pour passer</p>`, `fin ${mood}`, G.cupWon ? 4200 : 2800, done);
 }
 const titleNews = l => l.map(id => { const p = prizes(id); return `<div class="got"><i class="got-star">${ic('star')}</i><p><b>Nouveau titre : ${TITLES[id][0]}</b>${p.length ? `<small>Débloqué : ${p.join(', ')}</small>` : ''}</p></div>`; }).join('');
 
 function showEndModal() {
   if (!G || !G.over) return;
   const r = G.result, win = r === G.myColor, draw = r === 'draw';
-  const title = r === 'none' ? 'Partie interrompue' : draw ? 'Partie nulle' : win ? 'Victoire !' : 'Défaite';
+  const title = r === 'none' ? 'Partie interrompue' : draw ? 'Partie nulle' : duo() ? `${esc(win ? store.d.name : G.opp.name)} gagne !` : win ? 'Victoire !' : 'Défaite';
   let elo = '';
   if (G.eloDelta != null) {
     const d = G.eloDelta, cls = d > 0 ? 'up' : d < 0 ? 'down' : '';
     elo = `<div class="elo-change">${ic(CATS[G.cat].icon)} ${CATS[G.cat].label} : ${G.eloBefore} → <b>${shown(store.d.ratings[G.cat])}</b> <span class="${cls}">${d > 0 ? '+' : ''}${d}</span></div>`;
   }
   if (G.eloDelta != null && !placed(store.d.ratings[G.cat])) { const k = PLACEMENT - store.d.ratings[G.cat].n; elo = `<p class="small">Encore ${plural(k, 'partie')} pour connaître ton classement.</p>`; }
-  const canRematch = !G.cup && (G.mode === 'bot' || (G.mode === 'online' && G.connected));
+  const canRematch = !G.cup && (G.mode === 'bot' || duo() || (G.mode === 'online' && G.connected));
   const c = G.cup && cup.cur(), cupTxt = !c ? '' : `<p>${c.won ? `Tu remportes la ${cup.info().name} !` : c.out ? `La ${cup.info().name} s'arrête là pour toi.` : r === 'draw' ? 'Partie nulle : le match se rejoue, couleurs inversées.' : `Tu es en ${ROUNDS[cup.round()].toLowerCase()} de la ${cup.info().name}.`}</p>`;
-  modal(`<div class="end-face">${avatarHtml(store.d.card.look, store.d.card.frame, { cls: 'xl', mood: win ? 'joie' : r === 'draw' ? '' : r === 'none' ? 'choc' : 'triste' })}</div><h2>${title}</h2><p class="muted">${esc(G.reason[0].toUpperCase() + G.reason.slice(1))}</p>${cupTxt}${elo}${clubReport()}${titleNews(G.titles || [])}
+  modal(`<div class="end-face">${avatarHtml(duo() && !win && !draw ? foeLook() : store.d.card.look, duo() && !win ? 'sans' : store.d.card.frame, { cls: 'xl', mood: win || (duo() && !draw) ? 'joie' : r === 'draw' ? '' : r === 'none' ? 'choc' : 'triste' })}</div><h2>${title}</h2><p class="muted">${esc(G.reason[0].toUpperCase() + G.reason.slice(1))}</p>${cupTxt}${elo}${clubReport()}${titleNews(G.titles || [])}
     <div class="btn-col">
       ${G.cup ? `<button class="btn primary" data-act="${cup.alive() ? 'cupPlay' : 'cupView'}">${cup.alive() ? (r === 'draw' ? 'Rejouer le match' : 'Match suivant') : 'Voir le tableau'}</button>` : ''}
       <button class="btn ${G.cup ? '' : 'primary'}" data-act="review">Comprendre ma partie</button>
@@ -579,7 +593,7 @@ function render(o = {}) {
   const last = R ? R.move : S ? (S.i > 0 ? S.moves[S.i - 1] : (S.basePly > 0 ? h[S.basePly - 1] : null)) : (p > 0 ? h[p - 1] : null);
   board.pre = null; board.setPosition(plan ? plan.fen : fen, { move: o.move, reverse: o.reverse, lastMove: last, check: plan ? null : check, ghost: !!S, danger: X?.danger });
   if (R) board.setInteractive(R.state === 'try' ? G.myColor : null, sq => new Chess(R.base).moves({ square: sq, verbose: true }));
-  else { const pre = board.preMode = canPre(); board.preSingle = !store.d.prefs.premany; board.setInteractive(pre || (!S && canPlay()) ? G.myColor : null, sq => (pre ? preMoves(plan || G.chess, sq, store.d.prefs.retake) : G.chess.moves({ square: sq, verbose: true }))); }
+  else { const pre = board.preMode = canPre(); board.preSingle = !store.d.prefs.premany; board.setInteractive(pre || (!S && canPlay()) ? (duo() ? G.chess.turn() : G.myColor) : null, sq => (pre ? preMoves(plan || G.chess, sq, store.d.prefs.retake) : G.chess.moves({ square: sq, verbose: true }))); }
   // Analyse : badge, flèche + pièce fantôme du meilleur coup
   const A = G.analysis;
   board.setGhost(null); board.setBadge(null); board.setArrows([]); board.setMarks(coachMarks());
@@ -665,7 +679,7 @@ function renderBars() {
 const lowMs = () => Math.min(store.d.prefs.lowAt * 1000, G.tc.base * 250);
 // Alerte visuelle : les bords rougissent et la pendule grossit
 function renderLow() {
-  const ms = G && !G.over && G.clockRunning && G.tc.base ? G.clock[G.myColor] : Infinity, on = store.d.prefs.lowfx && ms < (G?.tc.base ? lowMs() : 0) && clockSide() === G.myColor;
+  const ms = G && !G.over && G.clockRunning && G.tc.base ? G.clock[duo() ? clockSide() : G.myColor] : Infinity, on = store.d.prefs.lowfx && ms < (G?.tc.base ? lowMs() : 0) && (duo() || clockSide() === G.myColor);
   if (document.body.classList.contains('low-time') !== on) { bodyFlag('low-time', on); if (on && !G.warned) { G.warned = true; pet.react('low', true); } }
   if (on) $('#edge').style.setProperty('--k', (1 - ms / lowMs()).toFixed(2));
   bodyFlag('last-ten', on && ms < 10000);
@@ -692,7 +706,7 @@ function renderMoves() {
   const h = hist(), A = G.analysis, T = store.d.prefs.times && G.times.some(t => t != null) ? G.times : null, top = T && Math.max(5000, ...T.filter(Boolean));
   const sum = c => h.reduce((a, m, i) => a + (m.color === c ? T[i] || 0 : 0), 0);
   $('#mhead').classList.toggle('hidden', !T || !h.length);
-  if (T) $('#mhead').innerHTML = ['w', 'b'].map(c => `<span><b>${esc(c === G.myColor ? 'Toi' : G.opp.name)}</b><small>${span(sum(c))} en tout</small></span>`).join('');
+  if (T) $('#mhead').innerHTML = ['w', 'b'].map(c => `<span><b>${esc(c !== G.myColor ? G.opp.name : duo() ? store.d.name : 'Toi')}</b><small>${span(sum(c))} en tout</small></span>`).join('');
   let html = '';
   for (let i = 0; i < h.length; i += 2) {
     html += `<div class="mrow"><span class="mnum">${i / 2 + 1}.</span>`;
@@ -706,7 +720,8 @@ function renderMoves() {
   const el = $('#moves'); renderSheet();
   el.innerHTML = html || '<p class="muted center">Les coups joués s\'affichent ici.</p>';
   const cur = el.querySelector('.cur');
-  if (cur) {
+  if (el.scrollWidth > el.clientWidth + 4) el.scrollLeft = cur ? cur.offsetLeft - el.offsetLeft - el.clientWidth / 2 : el.scrollWidth;
+  else if (cur) {
     const top = cur.offsetTop - el.offsetTop;
     if (top < el.scrollTop || top > el.scrollTop + el.clientHeight - 30) el.scrollTop = top - el.clientHeight / 2;
   } else if (G.viewPly === h.length) el.scrollTop = el.scrollHeight;
@@ -739,10 +754,10 @@ function renderActions() {
   const a = $('#actions');
   if (!G.over) {
     const n = G.chess.history().length;
-    a.innerHTML = (n < 2 && G.mode === 'bot' ? `<button class="btn" data-act="abort">${ic('x')} Annuler</button>` : `<button class="btn" data-act="resign">${ic('flag')} Abandonner</button>`)
+    a.innerHTML = (n < 2 && G.mode !== 'online' ? `<button class="btn" data-act="abort">${ic('x')} Annuler</button>` : `<button class="btn" data-act="resign">${ic('flag')} Abandonner</button>`)
       + (G.mode === 'online' ? `<button class="btn" data-act="draw">${ic('handshake')} Nulle</button>${store.d.prefs.emotes ? `<button class="btn" data-act="emotes" aria-label="Messages rapides">${ic('sparkles')}</button>` : ''}` : '');
   } else {
-    const canRematch = !G.cup && (G.mode === 'bot' || (G.mode === 'online' && G.connected));
+    const canRematch = !G.cup && (G.mode === 'bot' || duo() || (G.mode === 'online' && G.connected));
     a.innerHTML = (canRematch ? `<button class="btn" data-act="rematch">${ic('refresh-cw')} Revanche</button>` : '')
       + '<button class="btn primary" data-act="home">Nouvelle partie</button>';
   }
@@ -1097,7 +1112,7 @@ function closeOnline() { if (online) { online.close(); online = null; } }
 function goHome(fromPop = false) {
   if (G && !G.over && G.mode === 'bot') saveGame();
   else if (G && !G.over && G.chess.history().length >= 2) {
-    modal('<h2>Quitter la partie ?</h2><p>Ton ami sera déclaré gagnant.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="quitYes">Quitter</button></div>');
+    modal(`<h2>Quitter la partie ?</h2><p>${duo() ? 'La partie en cours sera perdue.' : 'Ton ami sera déclaré gagnant.'}</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="quitYes">Quitter</button></div>`);
     return false;
   }
   closeOnline(); closeModal(); puzzles.close(); learn.close(); ask(''); dropScene(); pet.quiet();
@@ -1113,12 +1128,13 @@ window.addEventListener('popstate', () => {
 });
 function resign(force) {
   if (!G || G.over) return;
-  if (!force && store.d.prefs.askResign) { modal(`<h2>Abandonner ?</h2><p>La partie sera perdue${G.cup ? ' et le tournoi s\'arrête' : ''}, mais tu pourras la revoir.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="resignYes">Abandonner</button></div>`); return; }
+  if (!force && store.d.prefs.askResign) { modal(`<h2>Abandonner ?</h2><p>${duo() ? `${esc(G.chess.turn() === G.myColor ? store.d.name : G.opp.name)} abandonne et perd la partie` : 'La partie sera perdue'}${G.cup ? ' et le tournoi s\'arrête' : ''}, mais tu pourras la revoir.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="resignYes">Abandonner</button></div>`); return; }
   if (G.mode === 'online') online?.send({ t: 'resign' });
-  endGame(other(G.myColor), 'par abandon');
+  endGame(other(duo() ? G.chess.turn() : G.myColor), 'par abandon');
 }
 function rematch() {
   if (!G || !G.over) return;
+  if (duo()) { startDuo(other(G.myColor)); return; }
   if (G.mode === 'bot') {
     const bot = G.bot, col = store.d.color === 'r' ? other(G.myColor) : store.d.color;
     newGame({ mode: 'bot', bot, myColor: col, opp: { name: bot.name, elo: bot.elo, color: bot.color } });
@@ -1145,6 +1161,7 @@ const ACT = {
   mood: b => settings.mood(b.dataset.v),
   editMe: b => { profile.open('me', b.dataset.v || 'kind'); }, editPet: () => { closeModal(); profile.open('pet'); }, edTab: b => profile.tab(b.dataset.v), shuffle: () => profile.shuffle(),
   wear: b => { if (!profile.wear(b.dataset.k, b.dataset.v)) { play('error'); shake(b); toast(b.title || b.querySelector('small')?.textContent || 'Pas encore débloqué.'); } else play('pre'); },
+  duoStart: () => startDuo(), petToggle: () => { const p = store.d.prefs; p.pet = !p.pet; store.save(); if (G) pet.draw(); profile.open('pet'); },
   petPoke: () => pet.react('poke', true),
   cupEnter: b => { const id = b.dataset.v; if (cup.alive()) { modal(`<h2>Changer de tournoi ?</h2><p>Tu es encore en course dans la ${cup.info().name}. T'inscrire ailleurs l'arrête.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Rester</button><button class="btn" data-act="cupForce" data-v="${id}">Changer</button></div>`); return; } ACT.cupForce(b); },
   cupForce: b => { closeModal(); if (store.d.saved?.cup) dropSaved(); cup.enter(b.dataset.v); renderHome(); play('start'); $('#cupsWrap').scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }); },
@@ -1224,6 +1241,9 @@ document.addEventListener('keydown', e => {
   const k = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' }[e.key];
   if (k) { e.preventDefault(); ACT[k](); }
 });
+$('#duoName').value = store.d.duo || ''; $('#duoTurn').checked = !!store.d.prefs.duoTurn;
+$('#duoName').addEventListener('change', e => { store.d.duo = cleanName(e.target.value) === 'Joueur' && !e.target.value.trim() ? '' : e.target.value.trim().slice(0, 16); store.save(); });
+$('#duoTurn').addEventListener('change', e => { store.d.prefs.duoTurn = e.target.checked; store.save(); });
 $('#nameInput').addEventListener('change', e => { store.d.name = cleanName(e.target.value); store.save(); renderHome(); });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && modalDismissable()) closeModal(); });
 
@@ -1239,12 +1259,12 @@ setInterval(() => {
   G.clock[t] -= now - G.lastTick; G.lastTick = now;
   if (G.clock[t] <= 0) {
     G.clock[t] = 0;
-    if (G.mode === 'bot' || t === G.myColor) {
+    if (G.mode !== 'online' || t === G.myColor) {
       if (G.mode === 'online') online?.send({ t: 'flag' });
       timeout(t);
     }
   }
-  if (store.d.prefs.low && t === G.myColor && G.clock[t] < 10000 && now - lastLow > 1000 && G.clock[t] > 0) { lastLow = now; play('low'); }
+  if (store.d.prefs.low && (duo() || t === G.myColor) && G.clock[t] < 10000 && now - lastLow > 1000 && G.clock[t] > 0) { lastLow = now; play('low'); }
   renderClocks();
 }, 100);
 
