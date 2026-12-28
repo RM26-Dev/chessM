@@ -114,12 +114,15 @@ const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(
 const accent = () => cssVar('--acc-txt');
 // La 3D n'est chargée que pour l'écran affiché
 async function apply3d() {
-  const on = store.d.prefs.v3d, cur = { game: board, puzzle: puzzles.board, learn: learn.board }[document.body.dataset.screen];
+  const lesson = document.body.dataset.screen === 'learn' && learn.state?.real, on = lesson ? learn.real && !apply3d.off : store.d.prefs.v3d, cur = { game: board, puzzle: puzzles.board, learn: learn.board }[document.body.dataset.screen];
   for (const b of [board, puzzles.board, learn.board]) if (b !== cur || !on) b.set3d(false);
-  $('#btn3d').setAttribute('aria-pressed', on);
+  $('#btn3d').setAttribute('aria-pressed', store.d.prefs.v3d); renderCamera();
   if (!on || !cur) return;
   try { await cur.set3d(true); }
-  catch (e) { console.error(e); store.d.prefs.v3d = false; store.save(); apply3d(); toast('La vue 3D n\'est pas disponible sur cet appareil.'); }
+  catch (e) { console.error(e); apply3d.off = true; store.d.prefs.v3d = false; store.save(); apply3d(); toast('La vue 3D n\'est pas disponible sur cet appareil.'); }
+}
+function renderCamera() {
+  const b = document.querySelector('.view-btn'); b.classList.toggle('hidden', !store.d.prefs.v3d); b.textContent = board.topView ? 'Vue assise' : 'Vue de dessus';
 }
 function applyTheme() {
   const P = store.d.prefs, b = document.body, st = document.documentElement.style;
@@ -151,6 +154,8 @@ const curCat = () => catOf(tcOf(store.d.tc));
 const rtxt = p => (placed(p) ? String(shown(p)) : 'à venir');
 board.scene = true;
 board.onClock = () => pressClock();
+board.on3d = () => board.v3.setClock(sceneClock());
+board.onHeld = sq => toast(`Pièce touchée, pièce jouée : tu dois jouer celle en ${sq}.`);
 board.onIllegal = (a, b) => toast(whyNot(G.retry ? G.retry.base : G.chess.fen(), a, b), 3200);
 
 // ---------- Accueil ----------
@@ -201,7 +206,7 @@ function renderHome() {
 const MODES = [
   ['coach', 'shield', 'Avec le coach', 'Il prévient avant une gaffe. Hors classement.'],
   ['v3d', 'box', 'Plateau réel', 'En 3D, vu de ta chaise.'],
-  ['irl', 'timer', 'Comme en club', 'Aucune aide, et tu valides chaque coup à la pendule.']
+  ['irl', 'timer', 'Comme en club', 'Aucune aide, pièce touchée pièce jouée, pendule et feuille à remplir.']
 ];
 function renderModes() {
   const P = store.d.prefs;
@@ -243,7 +248,9 @@ function welcome() {
 }
 function setLevel(v) {
   const s = START[v], d = store.d; closeModal();
-  Object.assign(d, { bot: s.bot, tc: s.tc, tab: s.tab, welcomed: true }); d.prefs.coach = s.coach; store.save(); renderHome();
+  Object.assign(d, { bot: s.bot, tc: s.tc, tab: s.tab, welcomed: true }); d.prefs.coach = s.coach;
+  if (!d.ratings.puzzle.n) d.ratings.puzzle = newRating({ zero: 450, bases: 650, joueur: 1100 }[v]);
+  store.save(); renderHome();
   if (v === 'zero') learn.start();
 }
 function resumeGame() {
@@ -304,9 +311,15 @@ function canPlay() {
 }
 
 // Filet de sécurité : avec le coach, une gaffe évidente demande confirmation
-function userMove(mv) {
-  const w = G.coached && warning(G.chess.fen(), mv);
-  if (!w) return playMove(mv);
+async function userMove(mv) {
+  const g = G, fen = G.chess.fen(), uci = mv.from + mv.to + (mv.promotion || ''), w = G.coached && warning(fen, mv);
+  if (!w || (G.hint?.fen === fen && G.hint.best === uci)) return playMove(mv);
+  // Un sacrifice juste ne mérite pas d'avertissement
+  board.setInteractive(null);
+  let best = null; try { best = (await engine.search(fen, { depth: 12, movetime: 500, options: { UCI_LimitStrength: false } })).bestmove; } catch { /* sans moteur, on prévient */ }
+  if (G !== g || G.over || G.chess.fen() !== fen) return;
+  if (best === uci) return playMove(mv);
+  render();
   board.resettle(); board.setArrows([{ ...w.threat, color: 'var(--threat)' }]); G.risky = mv; play('notify');
   modal(`<h2>Tu es sûr ?</h2><p>${w.text}</p><div class="btn-col"><button class="btn primary" data-act="rethink">Chercher un autre coup</button><button class="btn" data-act="riskIt">Jouer quand même</button></div>`);
 }
@@ -461,7 +474,7 @@ function showEndModal() {
 // ---------- Rendu de la partie ----------
 function render(o = {}) {
   if (!G) return;
-  document.body.classList.toggle('irl', G.irl && !G.over);
+  document.body.classList.toggle('irl', G.irl && !G.over); board.touchMove = G.irl && !G.over;
   const h = hist(), p = G.viewPly, S = G.scn;
   const R = G.retry, X = !S && !R ? coachAt(p) : null;
   const fen = S ? S.fens[S.i] : R ? R.fen : fenAt(p);
@@ -576,11 +589,11 @@ function renderMoves() {
     for (const j of [i, i + 1]) {
       if (j >= h.length) { html += '<span class="mv empty"></span>'; continue; }
       const c = A?.cls[j], L = c && LEVELS[levelOf(c.cls)], X = store.d.prefs.expert;
-      html += `<button class="mv ${G.viewPly === j + 1 ? 'cur' : ''}" data-act="goto" data-ply="${j + 1}">${L && (L.tone !== 'good' || L.icon === 'star') ? glyph(L) : ''}${X ? esc(frSan(h[j].san)) : figMove(h[j])}</button>`;
+      html += `<button class="mv ${G.viewPly === j + 1 ? 'cur' : ''}" data-act="goto" data-ply="${j + 1}">${L && (L.tone !== 'good' || L.icon === 'star') ? glyph(L) : ''}${G.irl && !G.over ? (h[j].color === G.myColor && !G.sheet?.[j] ? '<small>à noter</small>' : esc(frSan(h[j].san))) : X ? esc(frSan(h[j].san)) : figMove(h[j])}</button>`;
     }
     html += '</div>';
   }
-  const el = $('#moves');
+  const el = $('#moves'); renderSheet();
   el.innerHTML = html || '<p class="muted center">Les coups joués s\'affichent ici.</p>';
   const cur = el.querySelector('.cur');
   if (cur) {
@@ -588,6 +601,21 @@ function renderMoves() {
     if (top < el.scrollTop || top > el.scrollTop + el.clientHeight - 30) el.scrollTop = top - el.clientHeight / 2;
   } else if (G.viewPly === h.length) el.scrollTop = el.scrollHeight;
 }
+
+// Feuille de partie : en club, on écrit soi-même ses coups
+const bare = s => frSan(s).replace(/[+#x=\s]/g, '').replace(/0/g, 'O').toLowerCase();
+function renderSheet() {
+  const f = $('#noteForm'), todo = G.irl && !G.over ? hist().findIndex((m, i) => m.color === G.myColor && !G.sheet?.[i]) : -1;
+  f.classList.toggle('hidden', todo < 0); if (todo < 0 || +f.dataset.i === todo) return;
+  f.dataset.i = todo; f.querySelector('label').textContent = `Écris ton coup n° ${Math.floor(todo / 2) + 1}`; $('#noteIn').value = '';
+}
+$('#noteForm').addEventListener('submit', e => {
+  e.preventDefault(); if (!G) return;
+  const i = +e.target.dataset.i, m = hist()[i], v = $('#noteIn').value.trim(); if (!m || !v) return;
+  const ok = v.replace(/[+#x=\s]/g, '').replace(/0/g, 'O').toLowerCase() === bare(m.san);
+  (G.sheet ||= {})[i] = true; e.target.dataset.i = -1; play(ok ? 'success' : 'error');
+  toast(ok ? 'Bien noté.' : `On écrit ${frSan(m.san)}.`); renderMoves();
+});
 
 function renderActions() {
   const a = $('#actions');
@@ -615,7 +643,7 @@ function startAnalysis() {
     render();
   }, () => !G || G.id !== id).catch(e => { if (G) G.analysing = false; engineError(e); render(); });
   G.viewPly = 0;
-  render();
+  render(); window.scrollTo(0, 0);
 }
 
 // Explication du coup affiché (calculée une fois par coup)
@@ -623,7 +651,7 @@ function coachAt(p) {
   const A = G.analysis, c = p > 0 && A?.cls[p - 1];
   if (!c || !A.evals[p]) return null;
   const m = hist()[p - 1];
-  return (A.coach ||= {})[p] ||= explain({ m, ply: p - 1, cls: c.cls, evB: A.evals[p - 1], evA: A.evals[p], me: m.color === G.myColor });
+  return (A.coach ||= {})[p] ||= explain({ m, ply: p - 1, cls: c.cls, evB: A.evals[p - 1], evA: A.evals[p], me: m.color === G.myColor, took: c.took });
 }
 
 function renderReview() {
@@ -649,6 +677,8 @@ function renderReview() {
   drawGraph();
 }
 
+// Le coup vient de l'adversaire : on l'appelle par son nom
+const named = (t, me) => (me ? t : t.replace(/[Ll]'adversaire/g, G.opp.name));
 function bilanHtml() {
   const A = G.analysis, h = hist();
   if (!A.done) return '<div class="bilan"><h2>Ta partie</h2><p>Chaque coup est rejoué par le moteur. Le bilan arrive juste après.</p></div>';
@@ -656,7 +686,7 @@ function bilanHtml() {
   return `<div class="bilan"><h2>${s.title}</h2><p>${s.text}</p></div>
     ${s.moments.length ? `<div><h3 style="margin-top:0">${s.moments.length > 1 ? `Les ${s.moments.length} moments qui ont compté` : 'Le moment qui a compté'}</h3>
       <div class="moments">${s.moments.map((k, i) => `<button class="moment" data-act="goto" data-ply="${k.i + 1}">${glyph(LEVELS[k.x.level])}
-        <span><b>${word} ${i + 1}, coup ${Math.floor(k.i / 2) + 1}</b><small>${k.me ? '' : `${esc(G.opp.name)} : `}${esc(k.x.why)}</small></span>${ic('chevron-right')}</button>`).join('')}</div></div>` : ''}
+        <span><b>${word} ${i + 1}, coup ${Math.floor(k.i / 2) + 1}</b><small>${esc(named(k.x.why, k.me))}</small></span>${ic('chevron-right')}</button>`).join('')}</div></div>` : ''}
     ${s.tip ? `<div class="tip">${ic('lightbulb')}<div><b>Pour la prochaine partie</b><p>${s.tip}</p></div></div>` : ''}
     ${G.noted ? `<p class="small">${G.noted > 1 ? `${G.noted} positions ajoutées` : 'Une position ajoutée'} à ton carnet d'erreurs, à rejouer dans l'onglet Apprendre.</p>` : ''}
     ${h.length ? `<button class="btn sm" data-act="postcard">${ic('image')} Créer la carte postale</button>` : ''}`;
@@ -673,7 +703,7 @@ function moveHtml() {
   ].join('');
   return `<div class="explain"><div>
       <div class="verdict t-${L.tone}">${glyph(L)}<h2>${L.label}${mine ? '' : ` de ${esc(G.opp.name)}`}</h2></div>
-      <p class="said">${x.what}.</p><p class="why">${x.why}</p></div>
+      <p class="said">${esc(named(x.what, mine))}.</p><p class="why">${esc(named(x.why, mine))}</p></div>
     ${x.better ? `<div class="better"><b>${mine ? 'Il valait mieux' : 'Son meilleur choix'} : ${x.better[0].toLowerCase() + x.better.slice(1)}.</b><p>${x.betterWhy}</p></div>` : ''}
     ${legend.length ? `<div class="legend">${legend.map(([c, t]) => `<span><i style="--c:var(${c})"></i>${t}</span>`).join('')}</div>` : ''}
     ${acts ? `<div class="btn-row">${acts}</div>` : ''}</div>`;
@@ -945,8 +975,8 @@ function closeOnline() { if (online) { online.close(); online = null; } }
 function goHome(fromPop = false) {
   if (G && !G.over && G.mode === 'bot') saveGame();
   else if (G && !G.over && G.chess.history().length >= 2) {
-    if (!confirm('Quitter la partie ? Elle sera comptée comme abandonnée.')) return false;
-    resign(true);
+    modal('<h2>Quitter la partie ?</h2><p>Ton ami sera déclaré gagnant.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="quitYes">Quitter</button></div>');
+    return false;
   }
   closeOnline(); closeModal(); puzzles.close(); learn.close();
   G = null;
@@ -961,7 +991,7 @@ window.addEventListener('popstate', () => {
 });
 function resign(force) {
   if (!G || G.over) return;
-  if (!force && !confirm('Abandonner la partie ?')) return;
+  if (!force) { modal('<h2>Abandonner ?</h2><p>La partie sera perdue, mais tu pourras la revoir.</p><div class="btn-col"><button class="btn primary" data-act="closeModal">Continuer à jouer</button><button class="btn" data-act="resignYes">Abandonner</button></div>'); return; }
   if (G.mode === 'online') online?.send({ t: 'resign' });
   endGame(other(G.myColor), 'par abandon');
 }
@@ -991,12 +1021,12 @@ const ACT = {
   world: b => { store.d.prefs.world = b.dataset.v; store.save(); applyTheme(); renderHome(); if ($('#modalBox .settings-modal') && !$('#modal').classList.contains('hidden')) openSettings(); if (G) render(); },
   pieces: b => { store.d.prefs.pieces = b.dataset.v; store.save(); applyTheme(); openSettings(); },
   expert: () => { store.d.prefs.expert = !store.d.prefs.expert; store.save(); if (G) render(); },
-  mode: b => { const P = store.d.prefs, k = b.dataset.v; P[k] = !P[k]; if (P[k] && k === 'coach') P.irl = false; if (P[k] && k === 'irl') { P.coach = false; } store.save(); renderHome(); },
+  mode: b => { const P = store.d.prefs, k = b.dataset.v; P[k] = !P[k]; if (P[k] && k === 'coach') P.irl = false; if (P[k] && k === 'irl') { P.coach = false; if (store.d.tc === '0') { store.d.tc = '10+0'; toast('Temps réglé sur 10 minutes chacun.'); } } store.save(); renderHome(); },
   v3d: () => { store.d.prefs.v3d = !store.d.prefs.v3d; store.save(); apply3d(); },
   press: pressClock, resume: resumeGame, forget: () => { dropSaved(); renderHome(); },
   rethink: () => { closeModal(); G.risky = null; render(); },
   riskIt: () => { const mv = G?.risky; closeModal(); G.risky = null; if (mv && canPlay()) playMove(mv); },
-  hintGame: askHint, undoMove, vision: () => { G.vision = !G.vision; render(); },
+  hintGame: askHint, undoMove, vision: () => { G.vision = !G.vision; if (G.vision) G.hint = null; render(); },
   lesson: b => learn.lesson(b), notes: () => learn.notes(), noteShow: () => learn.noteShow(), noteAgain: () => learn.noteAgain(),
   postcard: makePostcard,
   retry: () => startRetry(),
@@ -1023,7 +1053,8 @@ const ACT = {
   last: () => goto(G ? G.chess.history().length : 0),
   goto: b => goto(+b.dataset.ply),
   flip: () => { if (!G) return; board.setOrientation(other(board.orientation)); render(); },
-  resign: () => resign(false),
+  resign: () => resign(false), resignYes: () => { closeModal(); resign(true); }, quitYes: () => { closeModal(); resign(true); goHome(); },
+  camera: () => { board.setView(!board.topView); renderCamera(); }, lessonView: () => learn.view(), turnBoard: () => learn.turnBoard(), turnOk: () => learn.turnOk(),
   abort: () => { if (G && !G.over) { G.over = true; dropSaved(); goHome(); } },
   draw: () => { if (G && !G.over && G.connected) { online.send({ t: 'draw-offer' }); toast('Nulle proposée'); } },
   drawYes: () => { closeModal(); online?.send({ t: 'draw-yes' }); endGame('draw', 'par accord mutuel'); },
@@ -1113,7 +1144,7 @@ setInterval(() => {
   renderClocks();
 }, 100);
 
-const learn = createLearn({ $, store, engine, showScreen, engineError });
+const learn = createLearn({ $, store, engine, showScreen, engineError, refresh3d: () => apply3d(), toast });
 const puzzles = createPuzzles({ $, store, toast, showScreen, modal, onChange: () => renderHome() });
 
 // Appli installable (PWA)

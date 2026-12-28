@@ -393,6 +393,14 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 }
 
 /* ---------- Vue réelle ---------- */
+.view-btn { position: absolute; left: 10px; top: 10px; z-index: 6; min-height: 44px; padding: 0 14px; border-radius: var(--rb-in); background: var(--panel); color: var(--txt); font-weight: 700; font-size: 14px; }
+.view-btn:hover { background: var(--panel-2); }
+#sboard .sqs { rotate: var(--turn, 0deg); transition: rotate .35s var(--ease); }
+.note-form { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--hair); }
+.note-form label { flex: 1; font-weight: 600; }
+.note-form input { width: 92px; min-height: 44px; padding: 0 10px; border: 2px solid var(--txt-2); border-radius: var(--rb-in); background: var(--panel); color: var(--txt); font: 700 17px var(--ui); }
+.quit { display: none; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px 0 4px; color: inherit; font-weight: 700; }
+@media (max-width: 899px) { body:not([data-screen="home"]) .quit { display: flex; } body:not([data-screen="home"]) .brand { display: none; } }
 .c3d { display: block; position: absolute; left: calc(-1 * var(--fp)); top: calc(-1 * var(--fp)); width: var(--fs); height: var(--fs); }
 .board.real > :is(.sqs, .pcs, .coords, .arrows, .ghostpc) { display: none; }
 .frame.real-frame { background: none !important; box-shadow: none; }

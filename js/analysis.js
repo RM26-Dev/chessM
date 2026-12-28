@@ -1,5 +1,6 @@
 // Analyse de partie : évaluations, classification des coups, précision
 import { Chess } from '../lib/chess.js';
+import { flagGifts } from './coach.js?v=10';
 
 export const CLASSES = {
   brilliant:  { label: 'Brillant',          sym: '!!', color: '#1baca6' },
@@ -98,6 +99,7 @@ export async function analyseGame(engine, startFen, moves, onUpdate, isCancelled
     res.acc[col] = list.length ? list.reduce((a, c) => a + c.acc, 0) / list.length : null;
     for (const c of list) res.counts[col][c.cls] = (res.counts[col][c.cls] || 0) + 1;
   }
+  flagGifts(res, moves);
   res.done = true;
   onUpdate(res);
   return res;

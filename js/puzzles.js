@@ -6,7 +6,7 @@ import { update, shown, placed } from './rating.js?v=10';
 import { play } from './sound.js?v=10';
 import { confetti, shake } from './fx.js?v=10';
 import { ic } from './ui.js?v=10';
-import { whyNot } from './coach.js?v=10';
+import { whyNot, hintText } from './coach.js?v=10';
 
 const THEMES = {
   mateIn1: 'Mat en 1', mateIn2: 'Mat en 2', mateIn3: 'Mat en 3', mateIn4: 'Mat en 4', mate: 'Mat',
@@ -44,6 +44,10 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function pick(target) {
+    if (target < 750) { // premiers problèmes : un seul coup à trouver
+      const easy = DB.filter(p => Math.abs(p[3] - target) <= 260 && p[2].split(' ').length === 2 && !P.used.has(p[0])).sort((a, b) => a[3] - b[3]).slice(0, 25);
+      if (easy.length) return easy[Math.floor(Math.random() * easy.length)];
+    }
     for (const spread of [60, 120, 250, 600, 3000]) {
       const c = DB.filter(p => Math.abs(p[3] - target) <= spread && !P.used.has(p[0]));
       if (c.length) return c[Math.floor(Math.random() * c.length)];
@@ -53,7 +57,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
   function dailyPuzzle() {
     const k = dayKey(); let h = 2166136261;
     for (const ch of k) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-    const pool = DB.filter(p => p[3] >= 1000 && p[3] <= 1700);
+    const pool = DB.filter(p => p[3] >= 650 && p[3] <= 1150);
     return pool[h % pool.length];
   }
 
@@ -104,7 +108,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
     if (!Z || Z.busy || Z.done) return;
     let m; try { m = Z.chess.move(mv); } catch { return; }
     const ok = m.lan === Z.sol[Z.step] || Z.chess.isCheckmate();
-    board.setMarks([]); Z.tip = ''; show(m); snd(m);
+    board.setMarks([]); board.setArrows([]); Z.tip = ''; Z.lvl = 0; show(m); snd(m);
     if (ok) {
       Z.step++;
       board.flash(m.to, 'good', 700);
@@ -224,7 +228,7 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
       <a class="muted small" href="https://lichess.org/training/${esc(Z.pz[0])}" target="_blank" rel="noopener noreferrer">Problème n° ${esc(Z.pz[0])} (base lichess)</a>`;
 
     const acts = [];
-    if (!Z.done && !P.over && P.mode !== 'chrono') acts.push(`<button class="btn" data-act="pzHint">${ic('lightbulb')} Indice</button>`, `<button class="btn" data-act="pzSolution">${ic('eye')} ${Z.sure && !Z.failed ? 'Compter raté et voir' : 'Solution'}</button>`);
+    if (!Z.done && !P.over && P.mode !== 'chrono') acts.push(`<button class="btn" data-act="pzHint" ${Z.lvl === 3 ? 'disabled' : ''}>${ic('lightbulb')} ${Z.lvl ? 'Plus précis' : 'Indice'}</button>`, `<button class="btn" data-act="pzSolution">${ic('eye')} ${Z.sure && !Z.failed ? 'Compter raté et voir' : 'Solution'}</button>`);
     if (Z.done && P.mode === 'rated') acts.push(`<button class="btn primary" data-act="pzNext">Suivant ${ic('chevron-right')}</button>`);
     if (Z.done && P.mode === 'daily') acts.push(`<button class="btn primary" data-act="pz" data-mode="rated">${ic('target')} S'entraîner</button>`);
     if (P.mode === 'chrono' && !P.over) acts.push(`<button class="btn" data-act="pzSkip">Passer ${ic('skip-forward')}</button>`);
@@ -235,15 +239,19 @@ export function createPuzzles({ $, store, toast, showScreen, modal, onChange }) 
   function hint() {
     if (!Z || Z.done || Z.busy) return;
     Z.hinted = true;
-    const sq = Z.sol[Z.step].slice(0, 2), t = Z.chess.get(sq).type;
-    Z.tip = `${{ p: 'c\'est ton pion', n: 'c\'est ton cavalier', b: 'c\'est ton fou', r: 'c\'est ta tour', q: 'c\'est ta dame', k: 'c\'est ton roi' }[t]} en ${sq} qui doit jouer.`;
-    render(); board.setMarks([{ sq, kind: 'good' }]);
+    const u = Z.sol[Z.step], from = u.slice(0, 2);
+    Z.lvl = Math.min(3, (Z.lvl || 0) + 1);
+    const mate = Z.pz[4].match(/mateIn(\d)/);
+    Z.tip = Z.lvl === 1 && mate ? 'Le roi adverse est coincé : cherche un coup qui fait échec.' : Z.lvl === 3 ? 'Joue le coup montré par la flèche.' : hintText(Z.chess.fen(), u, Z.lvl);
+    render();
+    if (Z.lvl === 2) board.setMarks([{ sq: from, kind: 'good' }]);
+    if (Z.lvl === 3) { board.setMarks([]); board.setArrows([{ from, to: u.slice(2, 4), color: 'var(--best)' }]); }
   }
   function giveUp() {
     if (!Z || Z.done || Z.busy) return;
     if (!Z.failed && !Z.sure && ['rated', 'daily'].includes(P.mode)) { Z.sure = true; render(); return; }
     if (!Z.failed) { Z.failed = true; rate(0); }
-    board.setMarks([]); Z.tip = '';
+    board.setMarks([]); board.setArrows([]); Z.tip = '';
     if (P.mode === 'daily') recordDaily(false);
     if (P.mode === 'survival') { P.lives--; solution(() => { if (P.lives <= 0) endSession(); else next(); }); }
     else solution();

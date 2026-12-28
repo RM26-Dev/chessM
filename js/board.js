@@ -41,14 +41,18 @@ export class Board {
   async set3d(on) {
     this.want3d = on;
     if (!on) { this.v3?.dispose(); this.v3 = null; this.el.classList.remove('real'); this.el.closest('.frame')?.classList.remove('real-frame'); return; }
+    if (this.v3 && this.v3.skin !== this.v3.skinNow()) { this.v3.dispose(); this.v3 = null; }
     if (this.v3) { this.applyHighlights(); return; }
     const { View3D } = await import('./view3d.js?v=10');
     if (!this.want3d || this.v3) return;
     this.el.classList.add('real'); this.el.closest('.frame')?.classList.add('real-frame');
     try { this.v3 = new View3D(this); } catch (e) { this.set3d(false); throw e; }
-    this.v3.orient(); this.v3.resize(); this.v3.sync(this.position); this.v3.highlight(); this.v3.arrows();
+    this.v3.setView(this.topView); this.v3.orient(); this.v3.resize(); this.v3.sync(this.position); this.v3.highlight(); this.v3.arrows(); this.on3d?.();
   }
   // Remet chaque pièce sur sa case (coup refusé ou annulé)
+  setView(top) { this.topView = top; this.v3?.setView(top); }
+  // Pièce touchée, pièce jouée
+  held(sq) { return this.touchMove && this.selected && this.dests.size && sq !== this.selected && !this.dests.has(sq); }
   resettle() { for (const [sq, el] of this.pieces) this.place(el, sq); this.v3?.settle(); this.deselect(); this.applyHighlights(); }
   setMarks(list) { this.marks = list || []; this.applyHighlights(); }
 
@@ -195,9 +199,10 @@ export class Board {
       e.preventDefault(); e.stopPropagation();
       const sq = this.cursor, p = this.position.get(sq);
       if (this.selected && this.dests.has(sq)) this.tryMove(this.selected, sq);
+      else if (this.held(sq)) this.onHeld?.(this.selected);
       else if (p && p.color === this.interactive) this.select(sq);
       else { this.deselect(); this.applyHighlights(); }
-    } else if (e.key === 'Escape' && this.selected) { this.deselect(); this.applyHighlights(); }
+    } else if (e.key === 'Escape' && this.selected && !this.sticky && !this.touchMove) { this.deselect(); this.applyHighlights(); }
   }
 
   down(e) {
@@ -207,6 +212,7 @@ export class Board {
     if (sq && this.onTap) { e.preventDefault(); this.onTap(sq); return; }
     if (!sq) { if (this.v3) { this.orbit = [e.clientX, e.clientY]; try { this.el.setPointerCapture(e.pointerId); } catch {} } return; }
     if (this.selected && this.dests.has(sq)) { e.preventDefault(); this.tryMove(this.selected, sq); return; }
+    if (this.interactive && (this.held(sq) || (this.sticky && this.selected && sq !== this.selected))) { this.onHeld?.(this.selected); return; }
     const p = this.position.get(sq);
     if (this.interactive && p && p.color === this.interactive) {
       const was = this.selected === sq;
@@ -243,9 +249,11 @@ export class Board {
         requestAnimationFrame(() => requestAnimationFrame(() => d.el.classList.remove('snap')));
       } else {
         this.place(d.el, d.sq); this.v3?.settle();
-        if (sq !== d.sq) { if (sq) this.onIllegal?.(d.sq, sq); this.deselect(); this.applyHighlights(); }
+        if (this.sticky || (this.touchMove && this.dests.size)) { if (sq !== d.sq) this.onHeld?.(d.sq); }
+        else if (sq !== d.sq) { if (sq) this.onIllegal?.(d.sq, sq); this.deselect(); this.applyHighlights(); }
       }
-    } else if (d.was) { this.deselect(); this.applyHighlights(); }
+    } else if (d.was && this.sticky) this.onHeld?.(d.sq);
+    else if (d.was && !(this.touchMove && this.dests.size)) { this.deselect(); this.applyHighlights(); }
   }
   cancelDrag() { this.orbit = null; this.v3?.settle(); const d = this.drag; this.drag = null; if (d && d.el) { d.el.classList.remove('dragging'); this.place(d.el, d.sq); } }
 

@@ -29,6 +29,7 @@
 </head>
 <body data-theme="auto" data-screen="home">
 <header class="topbar">
+  <button class="quit" data-act="home"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevron-left"></use></svg><span>Quitter</span></button>
   <button class="brand" data-act="home" aria-label="ChessM, accueil">
     <span class="logo"><i class="piece knight white" aria-hidden="true"></i></span>
     <span class="brand-name">ChessM</span>
@@ -149,7 +150,7 @@
         <div class="pbar" id="barTop"></div>
         <div class="board-row">
           <div class="evalbar hidden" id="evalBar"><div class="fill" id="evalFill"></div><span id="evalTxt"></span></div>
-          <div class="frame"><div id="board"></div></div>
+          <div class="frame"><div id="board"></div><button class="view-btn" data-act="camera"></button></div>
         </div>
         <div class="pbar" id="barBottom"></div>
       </div>
@@ -159,6 +160,7 @@
         <div class="panel review hidden" id="review"></div>
         <div class="panel movecard">
           <div class="moves" id="moves"></div>
+          <form class="note-form hidden" id="noteForm" autocomplete="off"><label for="noteIn"></label><input id="noteIn" maxlength="8" autocapitalize="off" spellcheck="false"><button class="btn sm dark">Noter</button></form>
           <div class="nav">
             <button data-act="first" aria-label="Début de la partie"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevrons-left"></use></svg><span>Début</span></button>
             <button data-act="prev" aria-label="Coup précédent"><svg class="ic" aria-hidden="true"><use href="icons/sprite.svg#chevron-left"></use></svg><span>Avant</span></button>

@@ -15,6 +15,13 @@ const PROFILE = {
   n: [...base, [.27, .25], [.26, .3], [0, .3]]
 };
 const HORSE = [[-.2, .26], [-.25, .4], [-.21, .55], [-.09, .7], [-.12, .75], [-.22, .71], [-.33, .65], [-.41, .69], [-.42, .78], [-.36, .89], [-.24, 1.02], [-.16, 1.12], [-.12, 1.29], [-.03, 1.17], [.09, 1.12], [.2, .99], [.27, .79], [.28, .58], [.25, .42], [.24, .26]];
+// Épaisseur du cheval : museau et oreilles fins, encolure large
+const HEFT = (x, y) => (y > 1.12 ? .5 : x < -.2 && y > .6 ? .62 + (x + .42) * .9 : y > .6 ? .82 : 1);
+// Bois et laque assortis à l'univers : pièces claires, pièces sombres, cadre
+const SKIN = {
+  blocs: [['#f1ead9', '#cfc3a8'], ['#1d2350', '#0b0e26'], ['#14173a', '#0a0c22']], ombres: [['#f0cf94', '#b98240'], ['#34204c', '#160a24'], ['#4a2a1c', '#1f0f0a']],
+  faience: [['#f6f3ea', '#cfd6d6'], ['#1b4c86', '#0c2a50'], ['#17508f', '#0d3260']], carte: [['#e9d6a6', '#a98a50'], ['#4b3a27', '#1f170e'], ['#5a4427', '#2c2010']]
+};
 // Table assortie à l'univers
 const TABLE = { blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'] };
 
@@ -31,24 +38,30 @@ function wood(a, b, seed, rep = 1) {
   return t;
 }
 
-let shared = null;
+let shared = null, sharedKey = '';
+const skinKey = () => `${document.documentElement.dataset.world}|${css('--light')}|${css('--dark')}`;
 function assets() {
-  if (shared) return shared;
+  if (shared && sharedKey === skinKey()) return shared;
+  sharedKey = skinKey(); const skin = SKIN[document.documentElement.dataset.world] || SKIN.blocs, shade = (c, k) => `#${new T.Color(c).multiplyScalar(k).getHexString()}`;
   const geo = {};
   for (const k in PROFILE) geo[k] = [new T.LatheGeometry(PROFILE[k].map(p => new T.Vector2(...p)), 40)];
   const sh = new T.Shape(new T.CatmullRomCurve3(HORSE.map(p => new T.Vector3(...p, 0)), false, 'centripetal').getPoints(90).map(p => new T.Vector2(p.x, p.y)));
   const head = new T.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: true, bevelThickness: .1, bevelSize: .06, bevelSegments: 8, curveSegments: 8 });
-  head.translate(0, 0, -.1); head.rotateY(-Math.PI / 2); geo.n.push(head);
-  for (const s of [-1, 1]) geo.n.push(new T.SphereGeometry(.035, 10, 8).translate(s * .2, .93, -.2));
+  head.translate(0, 0, -.1);
+  const hp = head.attributes.position; for (let i = 0; i < hp.count; i++) hp.setZ(i, hp.getZ(i) * HEFT(hp.getX(i), hp.getY(i)));
+  head.computeVertexNormals(); head.rotateY(-Math.PI / 2); geo.n.push(head);
+  const eye = [-1, 1].map(s => new T.SphereGeometry(.038, 12, 8).translate(s * .165, .93, -.17));
+  // Crinière sculptée le long de l'encolure
+  [[.02, 1.16], [.13, 1.09], [.22, .97], [.275, .82], [.295, .66], [.28, .5]].forEach(([x, y]) => geo.n.push(new T.SphereGeometry(.075, 14, 10).scale(1.15, 1, 1).translate(0, y, x)));
   const box = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z);
   geo.k.push(box(.07, .26, .07, 0, 1.71, 0), box(.19, .07, .07, 0, 1.73, 0));
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; geo.r.push(box(.13, .11, .08, 0, 1.06, .24).rotateY(a)); }
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; geo.q.push(new T.SphereGeometry(.042, 12, 8).translate(Math.cos(a) * .25, 1.435, Math.sin(a) * .25)); }
   const mat = {
-    w: new T.MeshPhysicalMaterial({ map: wood('#e9c892', '#a8743c', 11), roughness: .42, clearcoat: .45, clearcoatRoughness: .3 }),
-    b: new T.MeshPhysicalMaterial({ map: wood('#4a2b20', '#160a07', 23), roughness: .36, clearcoat: .55, clearcoatRoughness: .25 })
+    w: new T.MeshPhysicalMaterial({ map: wood(...skin[0], 11), roughness: .42, clearcoat: .45, clearcoatRoughness: .3 }),
+    b: new T.MeshPhysicalMaterial({ map: wood(...skin[1], 23), roughness: .36, clearcoat: .55, clearcoatRoughness: .25 })
   };
-  return (shared = { geo, mat, light: [3, 5, 9].map(s => wood('#ecd2a4', '#b98a50', s * 91)), dark: [2, 7, 8].map(s => wood('#8a5533', '#432211', s * 77)), rim: wood('#5a3421', '#25110a', 41, 1) });
+  return (shared = { geo, eye, mat, light: [3, 5, 9].map(s => wood(css('--light'), shade(css('--light'), .72), s * 91)), dark: [2, 7, 8].map(s => wood(shade(css('--dark'), .5), shade(css('--dark'), .3), s * 77)), rim: wood(...skin[2], 41, 1) });
 }
 
 export class View3D {
@@ -60,7 +73,7 @@ export class View3D {
     this.gl.toneMapping = T.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.12;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(33, 1, .1, 60);
     this.ray = new T.Raycaster(); this.floor = new T.Plane(new T.Vector3(0, 1, 0), 0);
-    this.build();
+    this.skin = skinKey(); this.build();
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(cv);
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); board.set3d(false); board.onLost3d?.(); });
   }
@@ -142,7 +155,7 @@ export class View3D {
     this.camera();
   }
   camera() {
-    const d = (this.clock?.visible ? 20 : 18.6) + 4.5 * Math.abs(Math.sin(this.az)), a = this.az + (this.flip ? Math.PI : 0), e = this.el, look = new T.Vector3(0, .1, this.b.scene ? (this.flip ? .35 : -.35) : 0);
+    const over = this.el > 1.2, d = (this.clock?.visible ? (over ? 22.5 : 20.2) : 19.2) + 4.5 * Math.abs(Math.sin(this.az)), a = this.az + (this.flip ? Math.PI : 0), e = this.el, look = new T.Vector3(0, .1, this.b.scene ? (this.flip ? 1 : -1) * (over && this.clock?.visible ? 1 : .35) : 0);
     this.cam.position.set(Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d);
     this.cam.lookAt(look); this.cam.updateMatrixWorld(); this.b.drawBadge(); this.draw();
   }
@@ -153,6 +166,7 @@ export class View3D {
   pos(sq) { return [sq.charCodeAt(0) - 100.5, 4.5 - +sq[1]]; }
   model(p) {
     const g = new T.Group(); for (const geo of this.A.geo[p.type]) { const m = new T.Mesh(geo, this.A.mat[p.color]); m.castShadow = m.receiveShadow = true; g.add(m); }
+    if (p.type === 'n') for (const e of this.A.eye) g.add(new T.Mesh(e, this.A.mat[p.color === 'w' ? 'b' : 'w']));
     if (p.type === 'n') g.rotation.y = Math.PI / 2 - .4 + (p.color === 'b' ? Math.PI : 0);
     g.scale.y = .86; return g;
   }
@@ -228,6 +242,10 @@ export class View3D {
   drag(sq, e) { const g = this.map.get(sq), v = this.aim(e, .45); if (g && v) { g.position.set(v.x, .45, v.z); this.draw(); } }
   settle() { for (const [sq, g] of this.map) { const [x, z] = this.pos(sq); if (g.userData.sq !== sq || Math.hypot(g.position.x - x, g.position.z - z, g.position.y) > .01) this.slide(g, sq, 0); } }
   orbit(dx, dy) { this.az = Math.max(-1.1, Math.min(1.1, this.az - dx * .006)); this.el = Math.max(.6, Math.min(1.5, this.el + dy * .005)); this.camera(); }
+  skinNow() { return skinKey(); }
+  setView(top) { this.az = 0; this.el = top ? 1.36 : .8; this.camera(); }
+  // Quarts de tour du plateau vide, pour apprendre à l'orienter
+  turn(q) { this.root.rotation.y = -q * Math.PI / 2; this.draw(); }
   recenter() { this.az = 0; this.el = 1.02; this.camera(); }
   project(sq) { const [x, z] = this.pos(sq), v = new T.Vector3(x + (this.flip ? -.36 : .36), 1.15, z).project(this.cam), c = this.cv, b = this.b.el; return [((v.x + 1) / 2 * c.clientWidth + c.offsetLeft) / b.clientWidth * 8, ((1 - v.y) / 2 * c.clientHeight + c.offsetTop) / b.clientHeight * 8]; }
   loop() { if (!this.raf) this.raf = requestAnimationFrame(t => this.frame(t)); }

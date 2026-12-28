@@ -2,7 +2,7 @@
 import { Chess } from '../lib/chess.js';
 import { Board } from './board.js?v=10';
 import { evalPosition, classifyMove } from './analysis.js?v=10';
-import { explain, sayMove } from './coach.js?v=10';
+import { explain, sayMove, whyNot } from './coach.js?v=10';
 import { play } from './sound.js?v=10';
 import { confetti } from './fx.js?v=10';
 import { ic, pieceImg } from './ui.js?v=10';
@@ -93,7 +93,7 @@ export function noteErrors(store, A, h, my, opp) {
     if (m.color !== my || !['mistake', 'blunder', 'miss'].includes(A.cls[i].cls)) return;
     const evB = A.evals[i];
     if (!evB.best || evB.best === m.lan || N.some(n => n.fen === m.before)) return;
-    const x = explain({ m, ply: i, cls: A.cls[i].cls, evB, evA: A.evals[i + 1], me: true });
+    const x = explain({ m, ply: i, cls: A.cls[i].cls, evB, evA: A.evals[i + 1], me: true, took: A.cls[i].took });
     N.push({ fen: m.before, played: m.lan, said: x.what, why: x.why, evB: { ...evB, pv: evB.pv?.slice(0, 5) }, ply: i, opp, box: 0, due: dayNo() }); added++;
   });
   if (N.length > 60) N.splice(0, N.length - 60);
@@ -102,17 +102,23 @@ export function noteErrors(store, A, h, my, opp) {
 }
 export const dueNotes = store => (store.d.notes || []).filter(n => n.box < WAIT.length && n.due <= dayNo());
 
-export function createLearn({ $, store, engine, showScreen, engineError }) {
+export function createLearn({ $, store, engine, showScreen, engineError, refresh3d, toast }) {
   const board = new Board($('#sboard'), { onMove: mv => (S?.kind === 'school' ? stepLesson(mv) : S?.kind === 'rule' ? stepRule(mv) : S?.kind === 'note' && tryNote(mv)), coordsOut: true });
-  let S = null;
+  let S = null, real = false;
+  board.onHeld = () => toast('Touche une case marquée d\'un point.');
+  board.onIllegal = (a, b) => S?.kind !== 'school' && toast(whyNot(S.kind === 'rule' ? S.L.fen : S.n.fen, a, b));
   const card = (k, img, name, sub) => `<button class="lesson" data-act="rule" data-k="${k}">${pieceImg(img, 'w')}<b>${name}</b><small>${sub}</small></button>`;
   const panel = (title, text, extra = '', btns = '') => { $('#learnPanel').innerHTML = `<div class="bilan"><h2>${title}</h2><p>${text}</p></div>${extra}${btns ? `<div class="btn-row">${btns}</div>` : ''}`; };
   const go = (k, j, label, main = true) => `<button class="btn ${main ? 'primary' : ''}" data-act="rule" data-k="${k}" data-j="${j}">${label}</button>`;
   const doneOf = k => { const st = stars(); return RULES[k] ? RULES[k].levels.filter((_, i) => st[`${k}.${i}`]).length : st[k] ? 1 : 0; };
   function reset(kind, o = {}) {
-    S = { kind, ...o }; showScreen('learn'); board.onTap = null; board.setOrientation('w'); board.setArrows([]); board.setBadge(null); board.setMarks([]);
+    S = { kind, ...o }; real = !!o.real; board.sticky = kind === 'school'; showScreen('learn'); turn(0); board.onTap = null; board.setOrientation('w'); board.setArrows([]); board.setBadge(null); board.setMarks([]);
     $('#sboard').classList.remove('no-co'); board.v3?.showCoords(true);
   }
+
+  board.on3d = () => { board.v3.turn(S?.kind === 'setup' && !S.set ? S.q : 0); board.v3.showCoords(!$('#sboard').classList.contains('no-co')); };
+  function turn(q) { $('#sboard').style.setProperty('--turn', `${q * 90}deg`); board.v3?.turn(q); }
+  const flat = () => `<button class="btn" data-act="lessonView">${real ? 'Plateau à plat' : 'Plateau en 3D'}</button>`;
 
   // Règles : une position, un objectif
   function openRule(k, j = 0) {
@@ -144,13 +150,23 @@ export function createLearn({ $, store, engine, showScreen, engineError }) {
   // Installer le plateau
   const SETUP = [['r', ['a1', 'h1'], 'la tour', 'Les tours se placent dans les coins.'], ['n', ['b1', 'g1'], 'le cavalier', 'Les cavaliers sont juste à côté des tours.'], ['b', ['c1', 'f1'], 'le fou', 'Les fous viennent ensuite, à côté des cavaliers.'],
     ['q', ['d1'], 'la dame', 'La dame va sur sa couleur : la dame blanche sur une case blanche.'], ['k', ['e1'], 'le roi', 'Le roi prend la dernière place, à côté de la dame.'], ['p', [...'abcdefgh'].map(f => f + 2), 'les pions', 'Les pions forment une ligne devant les autres pièces.']];
-  function openSetup() { reset('setup', { i: 0, men: {}, err: false }); board.onTap = tapSetup; board.setInteractive(null); drawSetup(); }
+  function openSetup() { reset('setup', { i: 0, men: {}, q: 1, real: true }); board.setInteractive(null); board.setPosition(menFen({}), {}); $('#sboard').classList.add('no-co'); board.v3?.showCoords(false); turn(1); drawTurn(); }
+  function drawTurn(text) {
+    $('#learnTop').innerHTML = '<b>Installer le plateau</b><span>Pour commencer</span>';
+    panel('Dans quel sens ?', text || 'Le plateau vient d\'être posé sur la table. Tourne-le pour que la case en bas à droite, de ton côté, soit claire.', '', '<button class="btn" data-act="turnBoard">Tourner</button><button class="btn primary" data-act="turnOk">C\'est bon</button>' + flat());
+  }
+  function turnBoard() { if (S?.kind !== 'setup' || S.set) return; S.q++; turn(S.q); play('move'); }
+  function turnOk() {
+    if (S?.kind !== 'setup' || S.set) return;
+    if (S.q % 2) { play('error'); drawTurn('Regarde le coin en bas à droite : il est foncé. Encore un quart de tour.'); return; }
+    S.set = true; turn(0); $('#sboard').classList.remove('no-co'); board.v3?.showCoords(true); play('success'); board.onTap = tapSetup; drawSetup();
+  }
   function drawSetup(text) {
     const end = S.i >= SETUP.length, [t, , name] = SETUP[S.i] || [];
     board.setPosition(menFen(S.men), {});
     $('#learnTop').innerHTML = `<b>Installer le plateau</b><span>${Math.min(S.i + 1, 6)} sur 6</span>`;
     if (end) { board.onTap = null; stars().setup = 1; store.save(); panel('Plateau prêt', 'Tu peux installer un vrai jeu les yeux fermés. Les blancs jouent toujours en premier.', '', go('coord', 0, 'Lire les cases') + go('setup', 0, 'Refaire', false)); return; }
-    panel(`Où va ${name} ?`, text || (S.i ? 'Touche la bonne case pour les blancs. Les noirs se placent en miroir.' : 'Pour commencer, tourne le plateau : la case en bas à droite doit être claire. Touche ensuite la bonne case pour les blancs.'), `<p class="ask-piece">${pieceImg(t, 'w')}</p>`);
+    panel(`Où va ${name} ?`, text || ('Touche la bonne case pour les blancs. Les noirs se placent en miroir.'), `<p class="ask-piece">${pieceImg(t, 'w')}</p>`, flat());
   }
   function tapSetup(sq) {
     const [t, ok, , why] = SETUP[S.i];
@@ -160,13 +176,13 @@ export function createLearn({ $, store, engine, showScreen, engineError }) {
   }
 
   // Lire les cases
-  function openCoord() { reset('coord', { n: 0, good: 0 }); board.setPosition(menFen({}), {}); board.setInteractive(null); board.onTap = tapCoord; askCoord(); }
+  function openCoord() { reset('coord', { n: 0, good: 0, real: true }); board.setPosition(menFen({}), {}); board.setInteractive(null); board.onTap = tapCoord; askCoord(); }
   function askCoord(text) {
     const hide = S.n >= 5; $('#sboard').classList.toggle('no-co', hide); board.v3?.showCoords(!hide);
     $('#learnTop').innerHTML = `<b>Lire les cases</b><span>${Math.min(S.n + 1, 10)} sur 10</span>`;
     if (S.n >= 10) { board.onTap = null; stars().coord = 1; store.save(); play('success'); $('#sboard').classList.remove('no-co'); board.v3?.showCoords(true); panel(`${S.good} sur 10`, S.good >= 8 ? 'Tu lis le plateau comme il faut.' : 'Encore une série et ça viendra tout seul.', '', go('write', 0, 'Noter ses coups') + go('coord', 0, 'Refaire', false)); return; }
     let q; do q = 'abcdefgh'[Math.random() * 8 | 0] + (1 + (Math.random() * 8 | 0)); while (q === S.q); S.q = q;
-    panel(`Touche ${q}`, text || (S.n === 5 ? 'Maintenant sans les repères, comme sur certains plateaux.' : 'La lettre donne la colonne, le chiffre donne la rangée.'));
+    panel(`Touche ${q}`, text || (S.n === 5 ? 'Maintenant sans les repères, comme sur certains plateaux.' : 'La lettre donne la colonne, le chiffre donne la rangée.'), '', flat());
   }
   function tapCoord(sq) {
     const ok = sq === S.q; if (ok) S.good++;
@@ -177,7 +193,7 @@ export function createLearn({ $, store, engine, showScreen, engineError }) {
   // Noter ses coups
   const WRITE = [['e4', ['e4', '4e', 'Ce4'], 'Pour un pion, on écrit seulement la case d\'arrivée.'], ['e5'], ['Nf3', ['f3', 'Cf3', 'Rf3'], 'C pour cavalier, puis la case d\'arrivée. R désigne le roi.'], ['Nc6'], ['Bb5', ['Fb5', 'b5', 'Tb5'], 'F pour fou. T désigne la tour et D la dame.'], ['a6'], ['Bxc6', ['Fc6', 'xFc6', 'Fxc6'], 'Le x indique une prise.'], ['dxc6'], ['O-O', ['O-O', 'Rg1', 'O-O-O'], 'O-O pour le petit roque, O-O-O pour le grand.']];
   const RIGHT = { e4: 'e4', Nf3: 'Cf3', Bb5: 'Fb5', Bxc6: 'Fxc6', 'O-O': 'O-O' };
-  function openWrite() { reset('write', { i: 0, c: new Chess(), good: 0, sheet: [] }); board.setPosition(S.c.fen(), {}); board.setInteractive(null); askWrite(); }
+  function openWrite() { reset('write', { i: 0, c: new Chess(), good: 0, sheet: [], real: true }); board.setPosition(S.c.fen(), {}); board.setInteractive(null); askWrite(); }
   function askWrite() {
     const n = Math.floor(S.i / 2); $('#learnTop').innerHTML = `<b>Noter ses coups</b><span>${Math.min(n + 1, 5)} sur 5</span>`;
     if (S.i >= WRITE.length) { stars().write = 1; store.save(); play('success'); panel(`${S.good} sur 5`, 'En tournoi, chaque joueur note tous les coups. Tu sais remplir ta feuille.', sheet(), go('write', 0, 'Refaire', false) + '<button class="btn primary" data-act="tab" data-v="play">Jouer comme en club</button>'); return; }
@@ -294,7 +310,7 @@ export function createLearn({ $, store, engine, showScreen, engineError }) {
     S.state = 'show'; board.setPosition(n.fen, {}); board.setArrows([{ from: m.from, to: m.to, color: 'var(--best)' }]); drawNote(sayMove(m, true) + '.');
   }
 
-  return { board, home, close: () => { S = null; board.onTap = null; }, rule: openRule, quiz: answer, start: () => openLesson(0), get active() { return !!S; }, get state() { return S; }, notes: openNotes, noteShow: show,
+  return { board, home, get real() { return real; }, turnBoard, turnOk, view: () => { real = !real; refresh3d(); document.querySelector('[data-act=lessonView]').textContent = real ? 'Plateau à plat' : 'Plateau en 3D'; }, close: () => { S = null; board.onTap = null; }, rule: openRule, quiz: answer, start: () => openLesson(0), get active() { return !!S; }, get state() { return S; }, notes: openNotes, noteShow: show,
     lesson: b => openLesson(+b.dataset.i, b.dataset.j != null ? +b.dataset.j : null),
     noteAgain: () => { S.state = 'try'; board.setPosition(S.n.fen, {}); drawNote(); } };
 }

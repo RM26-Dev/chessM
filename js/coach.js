@@ -109,13 +109,14 @@ function lostSoon(m, pv = []) {
 }
 
 // Explication d'un coup : { level, what, why, better, betterWhy, cause, threat, danger }
-export function explain({ m, ply, cls, evB, evA, me }) {
+// took : prise réellement subie au coup suivant, quand une pièce a été donnée
+export function explain({ m, ply, cls, evB, evA, me, took }) {
   const level = LEVEL_OF[cls], out = { level, what: sayMove(m, me), why: '', cause: null };
   const wrong = !['strong', 'good'].includes(level);
   const foe = other(m.color), P = me ? { n: 'L\'adversaire', o: 'l\'adversaire' } : { n: 'Tu', o: 'tu' };
   const can = me ? 'peut' : 'peux';
   const best = wrong && evB?.best ? toMove(m.before, evB.best) : null;
-  const reply = evA?.pv?.[0] ? toMove(m.after, evA.pv[0]) : null;
+  const reply = took || (evA?.pv?.[0] ? toMove(m.after, evA.pv[0]) : null);
   const hadMate = mateFor(evB, m.color), foeMate = mateFor(evA, foe), foeMateBefore = mateFor(evB, foe);
 
   if (!wrong) {
@@ -127,12 +128,12 @@ export function explain({ m, ply, cls, evB, evA, me }) {
   }
 
   const loss = reply?.captured ? exchange(m.after, reply) : 0;
-  if (foeMate && !foeMateBefore) {
+  if (foeMate && !foeMateBefore && !took) {
     out.cause = 'mate';
     out.why = foeMate === 1 ? `${P.n} ${can} faire échec et mat au prochain coup.` : `${P.n} ${can} maintenant forcer l'échec et mat en ${foeMate} coups.`;
     if (reply) out.threat = { from: reply.from, to: reply.to };
     out.danger = new Chess(m.after).board().flat().find(p => p?.type === 'k' && p.color === m.color)?.square;
-  } else if (hadMate && !mateFor(evA, m.color)) {
+  } else if (!took && hadMate && !mateFor(evA, m.color)) {
     out.cause = 'missedMate';
     out.why = hadMate === 1 ? `${me ? 'Tu pouvais' : 'L\'adversaire pouvait'} faire échec et mat tout de suite.` : `${me ? 'Tu avais' : 'L\'adversaire avait'} un échec et mat en ${hadMate} coups.`;
   } else if (loss >= 2 || (loss === 1 && level !== 'awful')) {
@@ -170,6 +171,17 @@ export function explain({ m, ply, cls, evB, evA, me }) {
   return out;
 }
 
+// Une pièce donnée reste une erreur, même dans une partie déjà mal engagée
+export function flagGifts(A, h) {
+  h.forEach((m, i) => {
+    const r = h[i + 1], c = A.cls[i]; if (!r?.captured || !['best', 'excellent', 'good', 'inaccuracy'].includes(c.cls) || A.evals[i].best === m.lan) return;
+    const net = exchange(m.after, r) - (m.captured ? V[m.captured] : 0), after = m.color === 'w' ? A.evals[i + 1].wp : 100 - A.evals[i + 1].wp;
+    if (net < 2 || after > 45) return;
+    A.counts[m.color][c.cls]--; c.cls = net >= 5 ? 'blunder' : 'mistake'; c.took = r; c.gift = net * 4;
+    A.counts[m.color][c.cls] = (A.counts[m.color][c.cls] || 0) + 1;
+  });
+}
+
 // Qui mène, dit simplement. wp : chances des blancs (0 à 100)
 export function standing(ev, my) {
   if (!ev) return { text: 'Calcul en cours…', wp: 50 };
@@ -192,15 +204,16 @@ const TIPS = {
 
 // Bilan : phrase d'ouverture, moments clés et conseil
 export function summary(A, h, my, result) {
-  const info = h.map((m, i) => ({ i, m, me: m.color === my, c: A.cls[i], x: explain({ m, ply: i, cls: A.cls[i].cls, evB: A.evals[i], evA: A.evals[i + 1], me: m.color === my }) }));
+  const info = h.map((m, i) => ({ i, m, me: m.color === my, c: A.cls[i], x: explain({ m, ply: i, cls: A.cls[i].cls, evB: A.evals[i], evA: A.evals[i + 1], me: m.color === my, took: A.cls[i].took }) }));
+  const weight = k => Math.max(k.c.loss, k.c.gift || 0) + (k.me ? 5 : 0);
   const mineAll = info.filter(k => k.me), bad = mineAll.filter(k => ['bad', 'awful', 'missed'].includes(k.x.level));
   const good = mineAll.filter(k => ['strong', 'good'].includes(k.x.level)).length;
-  const moments = info.filter(k => k.c.loss >= 10).sort((a, b) => b.c.loss - a.c.loss).slice(0, 3).sort((a, b) => a.i - b.i);
+  const moments = info.filter(k => k.c.loss >= 10 || k.c.took).sort((a, b) => weight(b) - weight(a)).slice(0, 4).sort((a, b) => a.i - b.i);
   const tally = {};
-  for (const k of bad) tally[k.x.cause] = (tally[k.x.cause] || 0) + k.c.loss;
+  for (const k of bad) tally[k.x.cause] = (tally[k.x.cause] || 0) + weight(k);
   const top = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
   const acc = Math.min(A.acc[my] ?? 0, bad.some(k => k.x.level === 'awful') ? 77 : 100);
-  const title = !mineAll.length ? 'Partie trop courte' : acc >= 90 ? 'Très belle partie' : acc >= 78 ? 'Bonne partie' : acc >= 62 ? 'Partie en dents de scie' : 'Une partie pour apprendre';
+  const title = !mineAll.length ? 'Partie trop courte' : acc >= 90 ? 'Très belle partie' : acc >= 78 ? 'Bonne partie' : acc >= 62 && result !== other(my) ? 'Partie mouvementée' : 'Une partie pour apprendre';
   const text = !mineAll.length ? 'Tu n\'as pas encore joué de coup.'
     : `${good} bon${good > 1 ? 's' : ''} coup${good > 1 ? 's' : ''} sur ${mineAll.length}${bad.length ? `, et ${plural(bad.length, 'erreur')} à revoir` : ', sans erreur marquante'}.`;
   return { title, text, moments, tip: top ? TIPS[top] : result === my ? 'Tu as gardé tes pièces en sécurité. Essaie un adversaire un peu plus fort.' : null };
