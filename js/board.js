@@ -261,6 +261,7 @@ export class Board {
 
   down(e) {
     if (this.pre && (e.button > 0 || this.preSingle)) this.onPreClear?.();
+    if (e.button > 0 && this.selected && !this.preMode && !this.sticky && !this.touchMove) { this.deselect(); this.applyHighlights(); }
     if (e.button > 0 || !this.promoEl.classList.contains('hidden')) return;
     if (this.v3?.hitClock(e)) { this.onClock?.(); return; }
     const sq = this.sqFromEvent(e);
@@ -319,17 +320,20 @@ export class Board {
     if (!ms.length) return;
     if (ms[0].promotion && this.autoQueen) this.onMove({ from, to, promotion: 'q' });
     else if (ms[0].promotion) {
-      this.askPromo(ms[0].color).then(p => {
+      this.askPromo(ms[0].color, to).then(p => {
         if (p) this.onMove({ from, to, promotion: p });
         else { const el = this.pieces.get(from); if (el) this.place(el, from); this.v3?.settle(); this.deselect(); this.applyHighlights(); }
       });
     } else this.onMove({ from, to });
   }
 
-  askPromo(color) {
+  askPromo(color, to) {
     return new Promise(res => {
       const c = color === 'w' ? 'white' : 'black';
       this.promoEl.innerHTML = ['q', 'n', 'r', 'b'].map(t => `<button class="piece ${NAMES[t]} ${c}" data-p="${t}" aria-label="${t}"></button>`).join('');
+      // Le choix s'ouvre sur la colonne du pion, dame sous le doigt
+      const [x, y] = this.xy(to); this.promoEl.classList.toggle('col', !this.v3); this.promoEl.style.setProperty('--px', x);
+      this.promoEl.querySelectorAll('button').forEach((b, i) => b.style.setProperty('--py', y < 4 ? i : 7 - i));
       this.promoEl.classList.remove('hidden');
       const done = v => { this.promoEl.classList.add('hidden'); this.promoEl.onpointerdown = null; res(v); };
       this.promoEl.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); done(e.target.dataset?.p || null); };

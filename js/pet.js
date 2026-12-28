@@ -3,7 +3,7 @@ import { drawChar } from './avatar.js?v=12';
 const pick = l => l[Math.floor(Math.random() * l.length)];
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const SAY = {
-  start: ['C\'est parti !', 'Je te regarde jouer.', 'On va bien s\'amuser.', 'Prends ton temps.'],
+  start: ['C\'est parti !', 'Je te regarde jouer.', 'On va bien s\'amuser.', 'À toi de jouer !'],
   bigwin: ['Oh, joli butin !', 'Et hop, dans la poche !', 'Quelle prise !'], win: ['Miam !', 'Bien attrapé.', 'Une de moins !'],
   bigloss: ['Aïe aïe aïe…', 'Oh non !', 'Ça, ça pique.'], loss: ['Mince.', 'On va la venger.', 'Pas grave !'],
   check: ['Échec ! Tremble, petit roi.', 'En plein sur le roi !'], checked: ['Attention, ton roi !', 'Oh là, on nous attaque !'],

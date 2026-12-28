@@ -370,7 +370,7 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
   body { --sw: 430px; --bs: min(calc((100dvh - var(--head-h) - 34px) * min(1, var(--zoom, 1))), calc(100vw - var(--sw) - 76px), 1100px); }
   body[data-sidew="s"] { --sw: 350px; } body[data-sidew="l"] { --sw: 520px; }
   @media (max-width: 1100px) { body { --sw: 350px; } body[data-sidew="l"] { --sw: 400px; } }
-  body:not([data-screen="home"]) main { max-width: none; padding: 17px 20px; min-height: calc(100dvh - var(--head-h)); display: grid; align-content: center; }
+  body:not([data-screen="home"]) main { max-width: none; padding: 17px 20px 16px; min-height: calc(100dvh - var(--head-h) - 1px); display: grid; align-content: center; }
   .game-layout { display: grid; grid-template-columns: auto var(--sw); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px 24px; justify-content: center; align-items: stretch; min-height: var(--bs); }
   #game .game-layout { height: var(--bs); }
   .board-col { display: contents; }
@@ -647,7 +647,7 @@ body.no-anim .pc.captured { display: none; }
   .pc.land, .shake, .callout.show, .char *, .pane > *, .screen .frame, .side > *, .pbar, .clock, .edge, .say, .pet *, .cup-art .trophy, #amb i, .got, .modal, .modal-box, .badge, .ghostpc, .rival .char.in, .sq.danger::after, .press { animation: none; }
 }
 @media (max-width: 599px) {
-  .chips[data-fill="tc"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chips[data-fill="tc"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tm { font-size: 12px; } body:not(.reviewing) .mhead { display: none; } .mhead { padding-block: 4px; } .mhead small { display: inline; } .mhead b { display: inline; margin-right: 6px; font-size: 14px; }
 }
 
@@ -924,3 +924,14 @@ body:not([data-screen="home"]) .amb, .no-amb .amb { display: none; }
   body:has(#coach:not(.hidden)) .endrow .pet { display: none; }
   .coach-pet { display: block; width: 46px; height: 46px; flex: none; margin: -4px 0; } .coach-pet + .ic { display: none; }
 }
+.chips[data-fill="tc"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sq.dest:not(.cap)::before { box-shadow: 0 0 0 1.5px rgba(255,255,255,.5); }
+.warn-line { margin: 8px 0 0; font-weight: 600; color: var(--txt); border-left: 0; }
+.promo.col { background: color-mix(in srgb, var(--frame) 45%, transparent); display: block; }
+.promo.col button { position: absolute; width: 12.5%; left: calc(var(--px) * 12.5%); top: calc(var(--py) * 12.5%); border-radius: 0; background-size: 92%; box-shadow: 0 0 0 2px var(--acc); }
+.tinted .btn.primary { border: 1.5px solid color-mix(in srgb, var(--acc) 72%, #000); }
+:is([data-world="club"], [data-world="neon"], [data-world="ombres"]) .clock.on:not(.low) { background: var(--acc); color: var(--acc-ink); }
+:is([data-world="club"], [data-world="neon"], [data-world="ombres"]) .mv .fig { background-color: color-mix(in srgb, var(--light) 80%, #fff); border-radius: 5px; }
+@media (max-width: 899px) { .low-time .edge { box-shadow: inset 0 0 0 calc(3px + var(--k, 0) * 3px) #ff2f45; } }
+@media (max-width: 899px) and (min-height: 740px) and (orientation: portrait) { body:not(.reviewing):has(#coach.hidden) #game .endrow:has(.pet:not(.hidden)) { margin-top: 30px; } }
+@media (max-width: 899px) { #resume { order: -2; } }

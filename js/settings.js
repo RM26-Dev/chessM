@@ -19,8 +19,9 @@ const ALL = { fx: true, ring: true, trail: true, page: true, click: true, amb: t
 export const MOODS = {
   famille: ['Famille', 'Tous les effets, la mascotte et les réactions', { ...ALL, world: 'fete' }],
   equilibre: ['Équilibré', 'Des effets discrets, sans scène plein écran', { ...ALL, trail: false, amb: false, intro: false, endfx: false, foeTalk: false }],
-  competition: ['Compétition', 'Plateau sobre, rien ne bouge pour rien', { ...Object.fromEntries(Object.keys(ALL).map(k => [k, false])), world: 'club', anim: true, speed: 'fast' }]
+  competition: ['Compétition', 'Plateau sobre, rien ne bouge pour rien', { ...Object.fromEntries(Object.keys(ALL).map(k => [k, false])), world: 'club', anim: true, speed: 'fast', retake: true }]
 };
+const near = (a, b) => { const l = h => [1, 3, 5].reduce((s, i, k) => s + (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2 * [.2126, .7152, .0722][k], .05), [x, y] = [l(a), l(b)].sort((p, q) => q - p); return x / y < 1.45; };
 export const moodOf = p => Object.keys(MOODS).find(k => Object.entries(MOODS[k][2]).every(([a, b]) => a === 'world' || p[a] === b));
 const DEMO = 'r2q1rk1/bpp2ppp/p1npbn2/4p3/4P3/1BPP1N1P/PP1N1PP1/R1BQR1K1 w - - 0 11';
 
@@ -35,7 +36,7 @@ export function createSettings({ $, store, modal, onChange, onWorld, onCheck, cs
   const VIEW = {
     board: () => `<h3>Couleurs des cases</h3>
       <div class="sq-row">${THEMES.map(([k, l, a, b]) => { const [x, y] = k === 'auto' ? WORLDS[P().world].squares : k === 'perso' ? [P().lite, P().dark] : [a, b]; return `<button class="sq-btn ${store.d.theme === k ? 'on' : ''}" aria-pressed="${store.d.theme === k}" data-act="theme" data-v="${k}"><i style="--a:${x};--b:${y}"></i>${l}</button>`; }).join('')}</div>
-      ${store.d.theme === 'perso' ? `<div class="two"><label class="color">Cases claires<input type="color" data-pref="lite" value="${P().lite}"></label><label class="color">Cases foncées<input type="color" data-pref="dark" value="${P().dark}"></label></div>` : ''}
+      ${store.d.theme === 'perso' ? `<div class="two"><label class="color">Cases claires<input type="color" data-pref="lite" value="${P().lite}"></label><label class="color">Cases foncées<input type="color" data-pref="dark" value="${P().dark}"></label></div>${near(P().lite, P().dark) ? '<p class="warn-line">Ces deux couleurs se ressemblent trop : les cases seront difficiles à distinguer.</p>' : ''}` : ''}
       ${slide('sqb', 'Luminosité des cases', 70, 130)}${slide('sqc', 'Contraste des cases', 70, 150)}
       <h3>Pièces</h3><div class="picks sets">${[['world', 'De l\'univers', P().world], ...Object.entries(WORLDS).filter(([k]) => k !== 'club').map(([k, w]) => [k, w.label, k]), ['tournoi', 'Tournoi', 'club'], ['classic', 'Noir et blanc', 'club']].map(([v, l, pv]) => `<button class="pick ${P().pieces === v ? 'on' : ''}" aria-pressed="${P().pieces === v}" data-act="setPref" data-k="pieces" data-v="${v}">${worldPreview(pv)}<span>${l}</span></button>`).join('')}</div>
       ${slide('psize', 'Taille des pièces', 80, 100, 2)}

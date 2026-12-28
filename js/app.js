@@ -40,8 +40,10 @@ const BOTS = [
 const TCS = [
   { id: '0', label: '∞', sub: 'Sans limite', base: 0, inc: 0 },
   { id: '1+0', label: '1 min', sub: 'Éclair', base: 60, inc: 0 },
+  { id: '3+0', label: '3 min', sub: 'Blitz', base: 180, inc: 0 },
   { id: '3+2', label: '3 min', sub: '+2 s/coup', base: 180, inc: 2 },
   { id: '5+0', label: '5 min', sub: 'Vite', base: 300, inc: 0 },
+  { id: '5+3', label: '5 min', sub: '+3 s/coup', base: 300, inc: 3 },
   { id: '10+0', label: '10 min', sub: 'Tranquille', base: 600, inc: 0 },
   { id: '15+10', label: '15 min', sub: '+10 s/coup', base: 900, inc: 10 }
 ];
@@ -90,7 +92,7 @@ const frSan = s => s.replace(/[KQRBN]/g, m => ({ K: 'R', Q: 'D', R: 'T', B: 'F',
 const uciToSan = (fen, uci) => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch { return uci; } };
 const hist = () => G.chess.history({ verbose: true });
 const fenAt = p => (p === 0 ? G.startFen : hist()[p - 1].after);
-const tcOf = id => TCS.find(t => t.id === id) || TCS[4];
+const tcOf = id => TCS.find(t => t.id === id) || TCS.find(t => t.id === '5+0');
 const pickColor = () => (store.d.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : store.d.color);
 
 function toast(msg, ms = 2600) {
@@ -251,7 +253,7 @@ function giveUpSaved() { if (store.d.saved?.cup && cup.alive()) cup.settle(false
 function renderResume() {
   const s = store.d.saved, el = $('#resume'), ok = savedFoe(s) && !G;
   el.classList.toggle('hidden', !ok); if (!ok) return;
-  el.innerHTML = `<p><b>Partie en cours contre ${savedFoe(s).name}</b>${s.cup ? ' en tournoi' : ''}, ${plural(Math.ceil(s.moves.length / 2), 'coup')} joué${s.moves.length > 2 ? 's' : ''}.</p><div class="btn-row"><button class="btn dark" data-act="resume">Reprendre</button><button class="btn ghost" data-act="forget">Oublier</button></div>`;
+  el.innerHTML = `<p><b>Partie en cours contre ${savedFoe(s).name}</b>${s.cup ? ' en tournoi' : ''}, ${plural(Math.ceil(s.moves.length / 2), 'coup')} joué${s.moves.length > 2 ? 's' : ''}.${s.cup || s.tc === '0' || s.coached ? '' : ' Mise en pause, elle ne compte plus pour le classement.'}</p><div class="btn-row"><button class="btn dark" data-act="resume">Reprendre</button><button class="btn ghost" data-act="forget">Oublier</button></div>`;
 }
 function renderHistory() {
   const H = store.d.history || [], el = $('#history');
@@ -316,7 +318,8 @@ function newGame(o) {
     rated: o.mode === 'bot', cat: catOf(tc), thinking: false, eloDelta: null, connected: o.mode === 'online'
   };
   if (G.cup) G.coached = false;
-  if (G.coached) G.rated = false;
+  // Une pause à la pendule laisse le temps de réfléchir : la partie sort du classement
+  if (G.coached || (o.resume && !G.cup && tc.base)) G.rated = false;
   if (o.resume) {
     for (const u of o.resume.moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; } }
     Object.assign(G.clock, o.resume.clock); G.viewPly = c.history().length; G.clockRunning = !!tc.base; G.lastTick = performance.now(); G.pending = !!o.resume.pending; G.sheet = o.resume.sheet;
@@ -351,6 +354,8 @@ function startBot(i) {
   newGame({ mode: 'bot', bot, myColor: pickColor(), opp: { name: bot.name, elo: bot.elo, color: bot.color } });
 }
 
+// Toucher le plateau en regardant un ancien coup ramène à la position actuelle
+$('#board').addEventListener('pointerdown', () => { if (G && !G.over && !G.scn && G.viewPly < G.chess.history().length) { ACT.last(); toast('Retour à la position actuelle', 1400); } }, true);
 function canPlay() {
   return G && !G.over && !G.firing && G.viewPly === G.chess.history().length && (duo() || G.chess.turn() === G.myColor) && (G.mode !== 'online' || G.connected);
 }
@@ -509,6 +514,7 @@ function timeout(color) {
 function endGame(result, reason) {
   if (!G || G.over) return;
   const c0 = G.chess; G.pre = []; G.firing = false; ask(''); dropScene();
+  if (G.tc.base && !c0.isGameOver()) G.tail = { c: c0.turn(), ms: performance.now() - G.moveT0 };
   G.over = true; G.result = result; G.reason = reason; G.thinking = false; G.pending = false; if (G.mode === 'bot') dropSaved();
   if (G.rated && result !== 'none') {
     const d = store.d, score = result === 'draw' ? 0.5 : result === G.myColor ? 1 : 0;
@@ -676,7 +682,7 @@ function renderBars() {
       ${press ? `<button class="btn primary press" data-act="press">${G.tc.base ? '<span class="long">Appuie sur la pendule</span><span class="short">Pendule</span>' : 'Coup terminé'}</button>` : ''}${G.tc.base ? `<div class="clock ${active ? 'on' : ''}" data-c="${col}">${fmtClock(G.clock[col])}</div>` : ''}`;
   }
 }
-const lowMs = () => Math.min(store.d.prefs.lowAt * 1000, G.tc.base * 250);
+const lowMs = () => Math.min(store.d.prefs.lowAt * 1000, G.tc.base * 900);
 // Alerte visuelle : les bords rougissent et la pendule grossit
 function renderLow() {
   const ms = G && !G.over && G.clockRunning && G.tc.base ? G.clock[duo() ? clockSide() : G.myColor] : Infinity, on = store.d.prefs.lowfx && ms < (G?.tc.base ? lowMs() : 0) && (duo() || clockSide() === G.myColor);
@@ -704,7 +710,7 @@ function figMove(m) {
 const span = ms => (ms < 9950 ? `${(ms / 1000).toFixed(1).replace('.', ',')} s` : ms < 59500 ? `${Math.round(ms / 1000)} s` : `${Math.floor(Math.round(ms / 1000) / 60)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`);
 function renderMoves() {
   const h = hist(), A = G.analysis, T = store.d.prefs.times && G.times.some(t => t != null) ? G.times : null, top = T && Math.max(5000, ...T.filter(Boolean));
-  const sum = c => h.reduce((a, m, i) => a + (m.color === c ? T[i] || 0 : 0), 0);
+  const sum = c => h.reduce((a, m, i) => a + (m.color === c ? T[i] || 0 : 0), G.tail?.c === c ? G.tail.ms : 0);
   $('#mhead').classList.toggle('hidden', !T || !h.length);
   if (T) $('#mhead').innerHTML = ['w', 'b'].map(c => `<span><b>${esc(c !== G.myColor ? G.opp.name : duo() ? store.d.name : 'Toi')}</b><small>${span(sum(c))} en tout</small></span>`).join('');
   let html = '';
@@ -1119,7 +1125,7 @@ function goHome(fromPop = false) {
   G = null;
   document.body.classList.remove('reviewing', 'irl', 'low-time', 'last-ten');
   if (location.hash) history.replaceState(history.state, '', location.pathname);
-  renderHome(); showScreen('home');
+  renderHome(); showScreen('home'); if (store.d.saved) window.scrollTo(0, 0);
   if (!fromPop && history.state?.s === 'sub') history.back();
   return true;
 }
@@ -1236,6 +1242,7 @@ document.addEventListener('pointerdown', unlockAudio, { once: true });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#modal').classList.contains('hidden') && modalDismissable()) { closeModal(); return; }
   if (!G || e.target.tagName === 'INPUT' || !$('#modal').classList.contains('hidden')) return;
+  if (e.key === 'Escape' && !G.pre?.length && board.selected && !board.sticky && !board.touchMove) { board.deselect(); board.applyHighlights(); return; }
   if (e.key === 'Escape' && G.pre?.length) { board.onPreClear(); return; }
   if (e.key === ' ' && G.pending) { e.preventDefault(); pressClock(); return; }
   const k = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' }[e.key];
