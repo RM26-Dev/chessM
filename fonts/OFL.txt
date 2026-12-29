@@ -5,6 +5,15 @@ Copyright 2011 The Lemonada Project Authors (https://github.com/Gue3bara/Lemonad
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
 Copyright 2018 The Chakra Petch Project Authors (https://github.com/cadsondemak/Chakra-Petch.git)
+Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+Copyright 2020 The Grenze Gotisch Project Authors (https://github.com/Omnibus-Type/Grenze-Gotisch)
+Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
+Copyright 2015 The Caveat Brush Project Authors (https://github.com/googlefonts/caveat)
+Copyright 2021 The Shippori Mincho Project Authors (https://github.com/fontdasu/ShipporiMincho)
+Copyright 2012 Sorkin Type Co (www.sorkintype.com), with Reserved Font Name "Limelight".
+Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)
+Copyright 2012 The Audiowide Project Authors (www.astigmatic.com), with Reserved Font Name "Audiowide".
+Copyright 2012 The Bowlby One Project Authors, with Reserved Font Name "Bowlby".
 
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

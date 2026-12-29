@@ -3,7 +3,8 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const off = c => calm() || document.body.classList.contains(c);
 const SHAPE = {
-  fete: ['rect', 'dot', 'star'], bonbon: ['dot', 'heart'], neon: ['bolt', 'line'], glace: ['flake', 'dot'], ombres: ['leaf', 'star'], carte: ['leaf', 'rect'], faience: ['star', 'dot'], blocs: ['rect', 'dot', 'tri'], club: ['rect']
+  fete: ['rect', 'dot', 'star'], bonbon: ['dot', 'heart'], neon: ['bolt', 'line'], glace: ['flake', 'dot'], ombres: ['leaf', 'star'], carte: ['leaf', 'rect'], faience: ['star', 'dot'], blocs: ['rect', 'dot', 'tri'], club: ['rect'],
+  recif: ['bubble', 'dot'], orbite: ['star', 'line'], jungle: ['leaf', 'dot'], arcade: ['px'], manoir: ['bat', 'star'], bulles: ['star', 'tri', 'dot'], estampe: ['leaf'], craie: ['line', 'star', 'px'], palace: ['tri', 'rect', 'star']
 };
 const DRAW = {
   rect: (x, s) => x.fillRect(-s / 2, -s / 4, s, s / 2), dot: (x, s) => { x.beginPath(); x.arc(0, 0, s / 2.4, 0, 7); x.fill(); }, line: (x, s) => x.fillRect(-s, -1.2, s * 2, 2.4),
@@ -12,6 +13,9 @@ const DRAW = {
   heart: (x, s) => { x.beginPath(); x.moveTo(0, s / 2); x.bezierCurveTo(-s, -s / 6, -s / 2, -s / 1.4, 0, -s / 5); x.bezierCurveTo(s / 2, -s / 1.4, s, -s / 6, 0, s / 2); x.fill(); },
   bolt: (x, s) => { x.beginPath(); [[.1, -1], [-.5, .1], [0, .1], [-.2, 1], [.5, -.2], [.05, -.2]].forEach(p => x.lineTo(p[0] * s, p[1] * s)); x.fill(); },
   flake: (x, s) => { x.lineWidth = 1.6; x.strokeStyle = x.fillStyle; x.beginPath(); for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; x.moveTo(Math.cos(a) * s / 1.4, Math.sin(a) * s / 1.4); x.lineTo(-Math.cos(a) * s / 1.4, -Math.sin(a) * s / 1.4); } x.stroke(); },
+  px: (x, s) => x.fillRect(-s / 2.4, -s / 2.4, s / 1.2, s / 1.2),
+  bubble: (x, s) => { x.lineWidth = 2; x.strokeStyle = x.fillStyle; x.beginPath(); x.arc(0, 0, s / 2, 0, 7); x.stroke(); x.beginPath(); x.arc(-s / 6, -s / 6, s / 9, 0, 7); x.fill(); },
+  bat: (x, s) => { x.beginPath(); x.moveTo(0, -s / 5); x.quadraticCurveTo(s / 2, -s, s * 1.1, -s / 5); x.quadraticCurveTo(s / 1.6, -s / 5, s / 2, s / 4); x.quadraticCurveTo(s / 4, 0, 0, s / 2); x.quadraticCurveTo(-s / 4, 0, -s / 2, s / 4); x.quadraticCurveTo(-s / 1.6, -s / 5, -s * 1.1, -s / 5); x.quadraticCurveTo(-s / 2, -s, 0, -s / 5); x.fill(); },
   leaf: (x, s) => { x.beginPath(); x.ellipse(0, 0, s / 1.5, s / 3.6, 0, 0, 7); x.fill(); }
 };
 let cv = null, x = null, ps = [], raf = 0, prev = 0;

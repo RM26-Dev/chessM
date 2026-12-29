@@ -1,4 +1,5 @@
 // Univers visuels : identité, vocabulaire et jeux de pièces dessinés pour ChessM
+import { drawSet } from './sets.js?v=13';
 export const WORLDS = {
   fete: { label: 'Grand Plateau', desc: 'Jeu de société en famille', moment: 'Moment', tone: 'vif', bar: '#5b2bb8', squares: ['#fff0d2', '#f0925a'] },
   neon: { label: 'Néon', desc: 'Ville du futur, lumières vives', moment: 'Moment', tone: 'sombre', bar: '#0d0a24', squares: ['#5a55a8', '#2a2560'] },
@@ -8,6 +9,15 @@ export const WORLDS = {
   carte: { label: 'Expédition', desc: 'Relief, sentiers et courbes de niveau', moment: 'Étape', tone: 'clair', bar: '#20503d', squares: ['#f0f0d6', '#7f9e61'] },
   glace: { label: 'Banquise', desc: 'Glace taillée, aurore boréale', moment: 'Moment', tone: 'clair', bar: '#143f5e', squares: ['#f3fbff', '#8dbfd9'] },
   bonbon: { label: 'Confiserie', desc: 'Sucré, rond et coloré', moment: 'Moment', tone: 'clair', bar: '#b0245f', squares: ['#fff3f6', '#ee9dbb'] },
+  recif: { label: 'Récif', desc: 'Sous la mer, entre corail et bulles', moment: 'Moment', tone: 'vif', bar: '#073b57', squares: ['#e2f6ef', '#4fb3b8'] },
+  orbite: { label: 'Orbite', desc: 'Fusées, planètes et étoiles', moment: 'Étape', tone: 'sombre', bar: '#0b0a1f', squares: ['#cfc9f2', '#7f74c9'] },
+  jungle: { label: 'Jungle', desc: 'Des animaux à la place des pièces', moment: 'Étape', tone: 'vif', bar: '#0f3d26', squares: ['#f6eec4', '#86b354'] },
+  arcade: { label: 'Arcade', desc: 'Pixels et bornes de jeu', moment: 'Niveau', tone: 'vif', bar: '#14143c', squares: ['#ffe9b0', '#f08a4b'] },
+  manoir: { label: 'Manoir hanté', desc: 'Fantômes gentils et citrouilles', moment: 'Moment', tone: 'sombre', bar: '#150b26', squares: ['#e6d5f2', '#8f68b8'] },
+  bulles: { label: 'Bande dessinée', desc: 'Gros traits, trames et couleurs vives', moment: 'Case', tone: 'clair', bar: '#111111', squares: ['#fffbea', '#5cc3ee'] },
+  estampe: { label: 'Estampe', desc: 'Papier, encre et fleurs de cerisier', moment: 'Moment', tone: 'clair', bar: '#2a1f2b', squares: ['#f8ecd6', '#d99a92'] },
+  craie: { label: 'Tableau noir', desc: 'Dessiné à la craie, comme en classe', moment: 'Leçon', tone: 'sombre', bar: '#1b3329', squares: ['#8fb7a0', '#4c7d66'] },
+  palace: { label: 'Palace', desc: 'Art déco, marbre vert et laiton', moment: 'Acte', tone: 'sombre', bar: '#0e1716', squares: ['#efe3c6', '#5e9484'] },
   club: { label: 'Club', desc: 'Couleurs sobres, plateau de bois', moment: 'Moment', tone: 'sombre', bar: '#191c20', squares: ['#e6e1d6', '#8a8378'] }
 };
 
@@ -69,6 +79,15 @@ const INKS = {
   blocs: { w: ['#ffffff', '#14173a', '#ff5a4d'], b: ['#14173a', '#ffffff', '#ffd02e'], sw: [1.8, 1.1] },
   ombres: { w: ['#fff8e6', '#3a1a3c', '#e08a2c'], b: ['#1d0f33', '#ffcf73', '#ffcf73'], sw: [1.5, 0.7] },
   faience: { w: ['#ffffff', '#17508f', '#efa81c'], b: ['#123a6b', '#ffffff', '#ffc94a'], sw: [1.9, 1.2] },
+  recif: { w: ['#fffaf0', '#0b3a55', '#ff8a6b'], b: ['#0e4a6b', '#03202f', '#ffc46b'], sw: [2, 2] },
+  orbite: { w: ['#ffffff', '#1c1746', '#ff9f45'], b: ['#30246e', '#0d0926', '#7ef0d0'], sw: [2, 2] },
+  jungle: { w: ['#fff8e2', '#2f2410', '#ff9234'], b: ['#4a3020', '#170d05', '#ffb02e'], sw: [2, 2] },
+  arcade: { w: ['#ffffff', '#1b1b3a', '#ffb400'], b: ['#43308a', '#120d2c', '#ff5d8f'], sw: [1, 1] },
+  manoir: { w: ['#ffffff', '#2a1440', '#ff8a1f'], b: ['#3d2061', '#12061f', '#8cf06a'], sw: [2, 2] },
+  bulles: { w: ['#ffffff', '#111111', '#ffb400'], b: ['#23339c', '#0b0b14', '#ff4b4b'], sw: [2.4, 2.4] },
+  estampe: { w: ['#fff6e0', '#2a1f2b', '#c23b3b'], b: ['#2a1f2b', '#0f0a10', '#f0c869'], sw: [1.7, 1.7] },
+  craie: { w: ['#fbfaf2', '#22372e', '#e08a2c'], b: ['#1b2c25', '#fff0a8', '#ffd05c'], sw: [1.7, 2.1] },
+  palace: { w: ['#fff8e6', '#7a5516', '#c9982f'], b: ['#15181a', '#e0b558', '#e0b558'], sw: [2, 2] },
   carte: { w: ['#fffdf2', '#33291c', '#d23b2a'], b: ['#33291c', '#fffdf2', '#f0b43a'], sw: [1.5, 1] }
 };
 
@@ -78,7 +97,10 @@ const paintInks = (world, p) => {
   return world === 'neon' ? { w: [w[0], p.soft, p.mid], b: [b[0], p.pop, p.pop], sw } : { w: [w[0], p.dark, p.mid], b: [p.dark, b[1], p.soft], sw };
 };
 function pieceSvg(world, type, side, inks) {
-  const shape = FROM[world] || world, { s, d, f } = SHAPES[shape][type], [fill, line, mark] = inks[side], sw = inks.sw[side === 'w' ? 0 : 1];
+  const [fill, line, mark] = inks[side], sw = inks.sw[side === 'w' ? 0 : 1];
+  const own = drawSet(world, type, { fill, line, mark, sw, dark: side === 'b' }, SHAPES);
+  if (own) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="2.6 1.4 39.8 39.8">${own}</svg>`;
+  const shape = FROM[world] || world, { s, d, f } = SHAPES[shape][type];
   // Expédition : la moitié droite est ombrée, comme un versant sur une carte en relief
   const relief = shape === 'carte' ? `<clipPath id="r"><path d="M22.500 0H45v45H22.500z"/></clipPath><path d="${s}" fill="${world === 'glace' ? (side === 'w' ? '#c9e8f6' : '#2f6d94') : side === 'w' ? '#d8d0b4' : '#5c4a33'}" clip-path="url(#r)"/>` : '';
   const glow = world === 'neon' ? `<path d="${s}" fill="none" stroke="${line}" stroke-opacity=".38" stroke-width="5" stroke-linejoin="round"/>` : '';
@@ -90,7 +112,7 @@ function pieceSvg(world, type, side, inks) {
 }
 
 // Jeu de tournoi : silhouettes classiques recadrées, à l'encre de l'univers
-const TINT = { fete: '#3b1d5e', neon: '#12082a', glace: '#12344c', bonbon: '#5e1236', club: '#17181a', blocs: '#14173a', ombres: '#2a1230', faience: '#102c50', carte: '#2b2417' };
+const TINT = { recif: '#0b3a55', orbite: '#1c1746', jungle: '#2f2410', arcade: '#1b1b3a', manoir: '#2a1440', bulles: '#111111', estampe: '#2a1f2b', craie: '#16241e', palace: '#15181a', fete: '#3b1d5e', neon: '#12082a', glace: '#12344c', bonbon: '#5e1236', club: '#17181a', blocs: '#14173a', ombres: '#2a1230', faience: '#102c50', carte: '#2b2417' };
 let raw = null;
 function clearCss(ink, on = ON) {
   raw ||= [...document.styleSheets].filter(s => s.href?.includes('lib/pieces.css')).flatMap(s => [...s.cssRules])

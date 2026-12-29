@@ -22,10 +22,10 @@
   addEventListener('load', function () { setTimeout(function () { try { sessionStorage.removeItem('cm-reload'); } catch (_) {} }, 5000); });
 </script>
 <link rel="stylesheet" href="lib/pieces.css">
-<link rel="stylesheet" href="css/style.css?v=12">
-<link rel="stylesheet" href="css/worlds.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/worlds.css?v=13">
 <script src="lib/peerjs.min.js" defer></script>
-<script type="module" src="js/app.js?v=12"></script>
+<script type="module" src="js/app.js?v=13"></script>
 </head>
 <body data-theme="auto" data-screen="home">
 <div class="amb" id="amb" aria-hidden="true"></div>
@@ -66,7 +66,7 @@
           <button class="btn primary wide cta" id="startBtn" data-act="start">Jouer</button>
         </div>
       </div>
-      <div class="lineup-wrap"><h2>Choisis ton adversaire</h2><div class="lineup" id="botGrid"></div></div>
+      <div class="lineup-wrap"><h2>Choisis ton adversaire</h2><p class="lineup-note">Niveaux mesurés sur l'échelle Lichess, en partie rapide.</p><div class="lineup" id="botGrid"></div></div>
       <div class="worlds-wrap"><h2>Change d'univers</h2><div class="world-row" id="worldRow"></div></div>
       <div class="cups-wrap" id="cupsWrap"><h2>Tournois</h2><div id="cups"></div></div>
     </div>

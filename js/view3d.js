@@ -1,6 +1,6 @@
 // Vue réelle : plateau en bois et pièces tournées, vus depuis la chaise du joueur
 import * as T from '../lib/three.module.min.js';
-import { look } from './board.js?v=12';
+import { look } from './board.js?v=13';
 
 const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 const FILES = 'abcdefgh';
@@ -23,14 +23,17 @@ const SKIN = {
   blocs: [['#f1ead9', '#cfc3a8'], ['#1d2350', '#0b0e26'], ['#14173a', '#0a0c22']], ombres: [['#f0cf94', '#b98240'], ['#34204c', '#160a24'], ['#4a2a1c', '#1f0f0a']],
   faience: [['#f6f3ea', '#cfd6d6'], ['#1b4c86', '#0c2a50'], ['#17508f', '#0d3260']], carte: [['#e9d6a6', '#a98a50'], ['#4b3a27', '#1f170e'], ['#5a4427', '#2c2010']],
   fete: [['#fff4dc', '#ffe3ac'], ['#5a2fb0', '#45209a'], ['#5b2bb8', '#45209a']], neon: [['#b8f6ff', '#7deaff'], ['#3a1046', '#23062e'], ['#1a1540', '#0d0a24']], glace: [['#f4fbff', '#cfeaf7'], ['#1f5f88', '#143f5e'], ['#2c6f94', '#143f5e']],
+  recif: [['#fff6e6', '#ffdcc4'], ['#0f5476', '#093a54'], ['#0b4a66', '#073349']], orbite: [['#f3f1ff', '#c9c2f0'], ['#2a1c6e', '#150d40'], ['#1d1a45', '#100e2a']], jungle: [['#fff3cf', '#e6cf93'], ['#5a3b26', '#33200f'], ['#6b4526', '#3d2512']],
+  arcade: [['#fff6d8', '#ffd98a'], ['#4a35a0', '#2c1f66'], ['#1b1b4a', '#101030']], manoir: [['#f6ecff', '#d3bde8'], ['#47256e', '#28123f'], ['#2b1740', '#170b24']], bulles: [['#ffffff', '#fff0a8'], ['#2c3fb8', '#1a2675'], ['#1c1c1c', '#0c0c0c']],
+  estampe: [['#fbeed0', '#dcc08c'], ['#33262f', '#1a1218'], ['#8c2f2f', '#5c1d1f']], craie: [['#f7f5ec', '#d9d8c8'], ['#22382f', '#13211b'], ['#6b4a2c', '#402b18']], palace: [['#fbf1dc', '#d9c08a'], ['#1c1f22', '#0c0e10'], ['#1d4a40', '#0f2c26']],
   bonbon: [['#fff6f9', '#ffdbe7'], ['#a8265f', '#8a1a4c'], ['#c43c76', '#a8265f']], club: [['#f2efe8', '#dcd6c8'], ['#2c2f34', '#1b1d21'], ['#2a2521', '#181512']]
 };
 // Les pièces « bois » et « noir et blanc » restent lisibles dans tous les univers
 const PLAIN = { bois: [['#f7e6c4', '#d9b67c'], ['#5b3a28', '#3a2217']], net: [['#ffffff', '#e4e4e0'], ['#34363c', '#202227']] };
 // Table assortie à l'univers
-const TABLE = { blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'], fete: ['#ff9a4d', '#e87f33'], neon: ['#15103a', '#0b0822'], glace: ['#7fb4cf', '#5f9aba'], bonbon: ['#ff9fc0', '#f07fa6'], club: ['#33383f', '#23272c'] };
+const TABLE = { recif: ['#0d6f8f', '#0a5872'], orbite: ['#17143a', '#0d0b24'], jungle: ['#2f7a45', '#246037'], arcade: ['#2f6fe0', '#2459bb'], manoir: ['#33204a', '#211331'], bulles: ['#ffd21f', '#f2bd00'], estampe: ['#e6cfc4', '#d3b5aa'], craie: ['#2f5445', '#234236'], palace: ['#143029', '#0c201b'], blocs: ['#1c2f9c', '#15247c'], ombres: ['#2c2050', '#1d1438'], faience: ['#7fb0b8', '#6a9ca6'], carte: ['#53633c', '#465432'], fete: ['#ff9a4d', '#e87f33'], neon: ['#15103a', '#0b0822'], glace: ['#7fb4cf', '#5f9aba'], bonbon: ['#ff9fc0', '#f07fa6'], club: ['#33383f', '#23272c'] };
 // Matière des pièces : néon lumineux, glace polie, bonbon brillant
-const FINISH = { neon: [{ emissive: '#19d8f5', emissiveIntensity: .32 }, { emissive: '#ff3fa8', emissiveIntensity: .42 }], glace: [{ roughness: .1, clearcoat: 1 }, { roughness: .1, clearcoat: 1 }], bonbon: [{ roughness: .14, clearcoat: 1 }, { roughness: .14, clearcoat: 1 }], fete: [{ roughness: .24, clearcoat: .9 }, { roughness: .24, clearcoat: .9 }] };
+const FINISH = { recif: [{ roughness: .16, clearcoat: 1 }, { roughness: .16, clearcoat: 1 }], orbite: [{ roughness: .2, clearcoat: 1 }, { roughness: .2, clearcoat: 1 }], palace: [{ roughness: .12, clearcoat: 1 }, { roughness: .08, clearcoat: 1 }], craie: [{ roughness: .95, clearcoat: 0 }, { roughness: .95, clearcoat: 0 }], neon: [{ emissive: '#19d8f5', emissiveIntensity: .32 }, { emissive: '#ff3fa8', emissiveIntensity: .42 }], glace: [{ roughness: .1, clearcoat: 1 }, { roughness: .1, clearcoat: 1 }], bonbon: [{ roughness: .14, clearcoat: 1 }, { roughness: .14, clearcoat: 1 }], fete: [{ roughness: .24, clearcoat: .9 }, { roughness: .24, clearcoat: .9 }] };
 
 function wood(a, b, seed, rep = 1) {
   const c = document.createElement('canvas'); c.width = c.height = 256;

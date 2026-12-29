@@ -1,7 +1,7 @@
 // Paramètres : rubriques et échiquier d'aperçu mis à jour en direct
-import { Board } from './board.js?v=12';
-import { WORLDS, worldPreview } from './worlds.js?v=12';
-import { ic } from './ui.js?v=12';
+import { Board } from './board.js?v=13';
+import { WORLDS, worldPreview } from './worlds.js?v=13';
+import { ic } from './ui.js?v=13';
 
 export const DEFAULTS = {
   accent: 'auto', tint: 'all', anim: true, speed: 'normal', pieces: 'world',
@@ -17,8 +17,8 @@ const TABS = [['look', 'Univers'], ['board', 'Plateau'], ['play', 'Partie'], ['p
 // Ambiances : un réglage d'ensemble, chaque détail reste modifiable ensuite
 const ALL = { fx: true, ring: true, trail: true, page: true, click: true, amb: true, intro: true, endfx: true, foeTalk: true, pet: true, emotes: true, anim: true, speed: 'normal', notice: true };
 export const MOODS = {
-  famille: ['Famille', 'Tous les effets, la mascotte et les réactions', { ...ALL, expert: false, world: 'fete' }],
-  equilibre: ['Équilibré', 'Des effets discrets, sans scène plein écran', { ...ALL, trail: false, amb: false, intro: false, endfx: false, foeTalk: false }],
+  famille: ['Friendly', 'Tous les effets, la mascotte et les réactions', { ...ALL, expert: false, world: 'fete' }],
+  equilibre: ['Neutre', 'Des effets discrets, sans scène plein écran', { ...ALL, trail: false, amb: false, intro: false, endfx: false, foeTalk: false }],
   competition: ['Compétition', 'Plateau sobre, rien ne bouge pour rien', { ...Object.fromEntries(Object.keys(ALL).map(k => [k, false])), world: 'club', anim: true, speed: 'fast', retake: true, expert: true }]
 };
 const dim = h => [1, 3, 5].reduce((s, i) => s + parseInt(h.slice(i, i + 2), 16), 0) < 210;

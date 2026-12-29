@@ -1,25 +1,25 @@
 import { Chess } from '../lib/chess.js';
-import { Board, look } from './board.js?v=12';
-import { Engine, botMove } from './engine.js?v=12';
-import { analyseGame, evalPosition, classifyMove, CLASSES, evalText } from './analysis.js?v=12';
-import { play, setVolume, sound, unlockAudio } from './sound.js?v=12';
-import { Online } from './online.js?v=12';
-import { cleanSave } from './clean.js?v=12';
-import { CATS, catOf, newRating, update as glicko, shown, placed, PLACEMENT } from './rating.js?v=12';
-import { confetti, shake, scene, dropScene, still } from './fx.js?v=12';
-import { createPuzzles, currentStreak } from './puzzles.js?v=12';
-import { detect, speak, callouts } from './callout.js?v=12';
-import { ic, pieceImg } from './ui.js?v=12';
-import { preMoves, ahead } from './premove.js?v=12';
-import { applyTint, pieceInk } from './tint.js?v=12';
-import { drawChar, avatarHtml, castOf } from './avatar.js?v=12';
-import { createProfile, initProfile, cleanCard, cardHtml, newTitles, prizes, TITLES } from './profile.js?v=12';
-import { createCup, trophy, CUPS, ROUNDS } from './cup.js?v=12';
-import { createPet, eventOf, EMOTES } from './pet.js?v=12';
-import { createSettings, DEFAULTS } from './settings.js?v=12';
-import { WORLDS, applyWorld, worldPreview } from './worlds.js?v=12';
-import { createLearn, noteErrors } from './learn.js?v=12';
-import { LEVELS, levelOf, explain, sayMove, standing, summary, exposed, warning, hintText, whyNot } from './coach.js?v=12';
+import { Board, look } from './board.js?v=13';
+import { Engine, botMove } from './engine.js?v=13';
+import { analyseGame, evalPosition, classifyMove, CLASSES, evalText } from './analysis.js?v=13';
+import { play, setVolume, sound, unlockAudio } from './sound.js?v=13';
+import { Online } from './online.js?v=13';
+import { cleanSave } from './clean.js?v=13';
+import { CATS, catOf, newRating, update as glicko, shown, placed, PLACEMENT } from './rating.js?v=13';
+import { confetti, shake, scene, dropScene, still } from './fx.js?v=13';
+import { createPuzzles, currentStreak } from './puzzles.js?v=13';
+import { detect, speak, callouts } from './callout.js?v=13';
+import { ic, pieceImg } from './ui.js?v=13';
+import { preMoves, ahead } from './premove.js?v=13';
+import { applyTint, pieceInk } from './tint.js?v=13';
+import { drawChar, avatarHtml, castOf } from './avatar.js?v=13';
+import { createProfile, initProfile, cleanCard, cardHtml, newTitles, prizes, TITLES } from './profile.js?v=13';
+import { createCup, trophy, CUPS, ROUNDS } from './cup.js?v=13';
+import { createPet, eventOf, EMOTES } from './pet.js?v=13';
+import { createSettings, DEFAULTS } from './settings.js?v=13';
+import { WORLDS, applyWorld, worldPreview } from './worlds.js?v=13';
+import { createLearn, noteErrors } from './learn.js?v=13';
+import { LEVELS, levelOf, explain, sayMove, standing, summary, exposed, warning, hintText, whyNot } from './coach.js?v=13';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,9 +32,9 @@ const BOTS = [
   { name: 'Lucie', elo: 700, level: 'Très facile', desc: 'Joue pour le plaisir, sans trop calculer.' },
   { name: 'Marc', elo: 1000, level: 'Facile', desc: 'Débutant motivé qui voit les prises simples.' },
   { name: 'Inès', elo: 1200, level: 'Moyen', desc: 'Connaît ses ouvertures et punit les oublis.' },
-  { name: 'Karim', elo: 1500, level: 'Solide', desc: 'Joueur de club, il ne donne rien.' },
+  { name: 'Karim', elo: 1500, level: 'Solide', desc: 'Joueur régulier, il se trompe encore quand la partie se complique.' },
   { name: 'Sofia', elo: 1800, level: 'Fort', desc: 'Joueuse confirmée, elle prépare ses attaques.' },
-  { name: 'Viktor', elo: 2100, level: 'Très fort', desc: 'Candidat maître, patient et précis.' },
+  { name: 'Viktor', elo: 2100, level: 'Très fort', desc: 'Excellent joueur de club, patient et précis.' },
   { name: 'Alex', elo: 2500, level: 'Maître', desc: 'Niveau maître. Chaque erreur se paie.' },
   { name: 'Titan', elo: 3200, level: 'Imbattable', desc: 'Le moteur à pleine puissance. Bon courage.' }
 ];
@@ -74,6 +74,8 @@ const store = (() => {
   if (fresh) d.prefs.world = 'fete';
   // Version 12 : les pièces et la 3D suivent de nouveau l'univers choisi
   if (!d.prefs.v12) { if (d.prefs.pieces === 'tournoi') d.prefs.pieces = 'world'; if (d.prefs.skin3d === 'bois') d.prefs.skin3d = 'world'; d.prefs.v12 = true; }
+  // Version 13 : adversaires réétalonnés, le classement se recale plus vite
+  if (!d.prefs.v13) { for (const k in d.ratings) if (k !== 'puzzle' && d.ratings[k].n) d.ratings[k].rd = Math.max(150, d.ratings[k].rd); d.prefs.v13 = true; }
   if (!WORLDS[d.prefs.world]) { // passage aux univers : les anciens réglages par défaut suivent l'univers choisi
     d.prefs.world = 'blocs';
     if (d.theme === 'bronze') d.theme = 'auto';
@@ -300,7 +302,7 @@ function setLevel(v) {
   Object.assign(d, { bot: s.bot, tc: s.tc, tab: s.tab, welcomed: true }); d.prefs.coach = s.coach;
   if (!d.ratings.puzzle.n) d.ratings.puzzle = newRating({ zero: 450, bases: 650, joueur: 1100 }[v]);
   store.save(); renderHome();
-  if (v === 'joueur') modal(`<h2>Quelle ambiance ?</h2><p>Tu pourras en changer dans les paramètres.</p><div class="btn-col"><button class="btn" data-act="vibe" data-v="famille"><span><b>Famille</b>, avec effets et mascotte</span></button><button class="btn" data-act="vibe" data-v="competition"><span><b>Compétition</b>, sobre et rapide</span></button></div>`);
+  if (v === 'joueur') modal(`<h2>Quelle ambiance ?</h2><p>Tu pourras en changer dans les paramètres.</p><div class="btn-col"><button class="btn" data-act="vibe" data-v="famille"><span><b>Friendly</b>, avec effets et mascotte</span></button><button class="btn" data-act="vibe" data-v="equilibre"><span><b>Neutre</b>, des effets discrets</span></button><button class="btn" data-act="vibe" data-v="competition"><span><b>Compétition</b>, sobre et rapide</span></button></div>`);
   if (v === 'zero') modal(`<h2>Le but du jeu</h2><p>Piéger le roi adverse : l'attaquer sans qu'il puisse s'échapper. C'est l'échec et mat.</p>
     <ol class="path"><li><b>Les pièces</b>, une par une, avec des mini-défis</li><li><b>Les règles</b> : échec, mat et coups spéciaux</li><li><b>Ta première partie</b> contre Pousse, avec le coach</li></ol>
     <button class="btn primary wide" data-act="startSchool">Commencer par la tour</button>`);
@@ -879,6 +881,7 @@ function moveHtml() {
       <div class="verdict t-${L.tone}">${glyph(L)}<h2>${L.label}${mine ? '' : ` ${/^[aeiouyhàâéèêîôû]/i.test(G.opp.name) ? 'd\'' : 'de '}${esc(G.opp.name)}`}</h2></div>
       <p class="said">${esc(named(x.what, mine))}.</p><p class="why">${esc(named(x.why, mine))}</p></div>
     ${x.better ? `<div class="better"><b>${mine ? 'Il valait mieux' : 'Son meilleur choix'} : ${x.better[0].toLowerCase() + x.better.slice(1)}.</b><p>${x.betterWhy}</p></div>` : ''}
+    ${x.story ? `<p class="story">${esc(named(x.story, mine))}</p>` : ''}
     ${legend.length ? `<div class="legend">${legend.map(([c, t]) => `<span><i style="--c:var(${c})"></i>${t}</span>`).join('')}</div>` : ''}
     ${acts ? `<div class="btn-row">${acts}</div>` : ''}</div>`;
 }
@@ -900,7 +903,7 @@ async function makePostcard() {
   const m = h[top], x = coachAt(top + 1), who = m.color === G.myColor;
   toast('Création de la carte…');
   try {
-    const { sharePostcard } = await import('./postcard.js?v=12');
+    const { sharePostcard } = await import('./postcard.js?v=13');
     const r = await sharePostcard({ fen: m.after, flip: board.orientation === 'b', from: m.from, to: m.to, title: won ? 'Victoire' : G.result === 'draw' ? 'Partie nulle' : 'Belle bataille',
       text: `Coup ${Math.floor(top / 2) + 1} : ${who ? x.what.replace(/^Ton /, 'mon ').replace(/^Ta /, 'ma ').replace(/^Tu mets ton/, 'je mets mon') : x.what[0].toLowerCase() + x.what.slice(1)}${m.san.endsWith('#') ? ', échec et mat' : ''}.`, foot: `${store.d.name} contre ${G.opp.name}, ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` });
     if (r === 'saved') toast('Carte postale enregistrée dans tes téléchargements.');

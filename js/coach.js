@@ -87,7 +87,7 @@ function merits(m, me, ply) {
       : 'L\'échange est rentable : la pièce prise vaut plus que celle qui est rendue.';
   }
   if (fork.length >= 2) return `Double attaque : ${me ? 'ton' : 'son'} ${N[m.piece].n} vise à la fois ${list(fork.map(p => `${pron(p.type)} ${N[p.type].n}`))}. ${me ? 'L\'adversaire ne peut' : 'Tu ne peux'} pas tout sauver.`.replace('ton dame', 'ta dame').replace('ton tour', 'ta tour').replace('son dame', 'sa dame').replace('son tour', 'sa tour');
-  if (m.captured) return gain === 0 ? 'Un échange équilibré : chacun perd une pièce de même valeur.' : 'La prise vaut le coup grâce à ce qui vient ensuite.';
+  if (m.captured) return gain === 0 ? 'Un échange équilibré : chacun perd une pièce de même valeur.' : 'La pièce est offerte pour ouvrir l\'attaque.';
   if (/[kq]/.test(m.flags)) return 'Le roi est à l\'abri derrière ses pions et la tour entre en jeu.';
   if (check) return `${king} est attaqué : il faut répondre tout de suite.`;
   if (wasAttacked(m)) return `${cap(mine(m.piece, me))} était en danger : la voilà en sécurité.`.replace(/(cavalier|fou) était en danger : la voilà/, '$1 était en danger : le voilà');
@@ -119,6 +119,20 @@ function lostSoon(m, pv = []) {
   return net <= -2 && top && V[top] >= 3 ? top : null;
 }
 
+// Raconte la suite calculée jusqu'à la grosse prise ou au mat : « ton fou prend la dame en d8, puis… »
+function story(m, pv = [], me) {
+  const c = new Chess(m.after), steps = []; let net = m.captured ? V[m.captured] : 0, stop = 0;
+  for (const u of pv.slice(0, 6)) {
+    let x; try { x = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; }
+    const mine = x.color === m.color, mate = c.isCheckmate();
+    if (x.captured) net += (mine ? 1 : -1) * V[x.captured];
+    steps.push(`${sayMove(x, mine ? me : !me).replace(/^./, l => l.toLowerCase())}${mate ? ', échec et mat' : c.inCheck() ? ' avec échec' : ''}`);
+    if (mate) { stop = steps.length; break; }
+    if (!mine && x.captured && net <= -2) { stop = steps.length; if (V[x.captured] >= 5) break; }
+  }
+  return stop > 1 && stop < 6 ? `La suite probable : ${steps.slice(0, stop - 1).join(', ')}, puis ${steps[stop - 1]}.` : null;
+}
+
 const mateNow = (fen, c) => { try { return new Chess(withTurn(fen, c)).moves().some(s => s.endsWith('#')); } catch { return false; } };
 // Explication d'un coup : { level, what, why, better, betterWhy, cause, threat, danger }
 // took : prise réellement subie au coup suivant, quand une pièce a été donnée
@@ -141,6 +155,8 @@ export function explain({ m, ply, cls, evB, evA, me, took }) {
   }
 
   const loss = reply?.captured ? exchange(m.after, reply) : 0;
+  // La pièce prise se paie-t-elle ailleurs au coup d'après ?
+  const back = !took && evA?.pv?.[1] && reply ? toMove(reply.after, evA.pv[1]) : null;
   if (foeMate && (!foeMateBefore || foeMate === 1) && !took) {
     out.cause = 'mate';
     out.why = foeMate === 1 ? `${P.n} ${can} faire échec et mat au prochain coup.` : `${P.n} ${can} maintenant forcer l'échec et mat en ${foeMate} coups.`;
@@ -152,8 +168,11 @@ export function explain({ m, ply, cls, evB, evA, me, took }) {
   } else if (loss >= 2 || (loss === 1 && level !== 'awful')) {
     out.cause = 'hanging';
     const t = reply.captured, moved = reply.to === m.to, safe = isFree(reply);
-    const thing = mine(t, me), le = P.n === 'Tu' ? 'Tu peux' : 'L\'adversaire peut';
-    out.why = `${cap(thing)} en ${reply.to} n'est pas en sécurité${moved ? ' sur cette case' : ''} : ${le.toLowerCase()} ${pron(t)} prendre avec ${mine(reply.piece, !me)}${safe ? ', sans rien perdre' : ' et y gagner'}.`;
+    const thing = mine(t, me), le = P.n === 'Tu' ? 'tu peux' : 'l\'adversaire peut';
+    const old = !moved && exposed(m.before, m.color).some(x => x.sq === reply.to);
+    out.why = old ? `${cap(thing)} en ${reply.to} était déjà ${fem(t, 'attaqué', 'attaquée')}, et ce coup ne ${pron(t)} met pas à l'abri : ${le} ${pron(t)} prendre avec ${mine(reply.piece, !me)}.`
+      : `${cap(thing)} en ${reply.to} n'est pas en sécurité${moved ? ' sur cette case' : ''} : ${le} ${pron(t)} prendre avec ${mine(reply.piece, !me)}${back?.captured && V[back.captured] >= 3 ? '' : safe ? ', sans rien perdre' : ' et y gagner'}.`;
+    if (old) out.cause = 'ignored';
     out.threat = { from: reply.from, to: reply.to }; out.danger = reply.to;
   } else if (reply && forkTargets(reply).length >= 2) {
     out.cause = 'fork';
@@ -168,7 +187,7 @@ export function explain({ m, ply, cls, evB, evA, me, took }) {
     out.why = `${me ? 'Tu pouvais' : 'L\'adversaire pouvait'} prendre ${pron(best.captured)} ${N[best.captured].n} en ${best.to} et y gagner.`;
   } else if (loss < 2 && lostSoon(m, evA.pv)) {
     out.cause = 'hanging';
-    out.why = `En quelques coups, ${me ? 'l\'adversaire gagne' : 'tu gagnes'} ${mine(lostSoon(m, evA.pv), me)}.`;
+    out.why = `Ce coup coûte ${mine(lostSoon(m, evA.pv), me)}, un peu plus tard.`;
   } else {
     out.cause = 'quiet';
     const r = reply && merits(reply, !me, ply + 1);
@@ -176,11 +195,15 @@ export function explain({ m, ply, cls, evB, evA, me, took }) {
     if (reply) out.threat = { from: reply.from, to: reply.to };
   }
 
+  if (!took && !(foeMate === 1) && out.cause !== 'missedMate') out.story = story(m, evA?.pv, me);
   if (best && best.lan !== m.lan) {
     out.better = sayMove(best, me);
     out.betterWhy = out.cause === 'missedMate' && hadMate > 1 ? 'C\'est le premier pas vers l\'échec et mat.'
       : merits(best, me, ply) || (out.cause === 'hanging' ? 'La pièce menacée est protégée ou écartée.' : out.cause === 'mate' ? 'Cela évite l\'échec et mat.' : 'C\'est le coup qui garde les meilleures chances.');
-    if (out.cause === 'hanging' && !merits(best, me, ply)) out.betterWhy = 'Cela évite de perdre du matériel.';
+    if (['hanging', 'ignored'].includes(out.cause) && !merits(best, me, ply)) out.betterWhy = 'Cela évite de perdre du matériel.';
+    // Prise gagnante sur la case, mais rendue ailleurs aussitôt
+    const pay = best.captured && evB.pv?.[1] ? toMove(best.after, evB.pv[1]) : null;
+    if (pay?.captured && pay.to !== best.to && V[pay.captured] >= 3) out.betterWhy = `${me ? 'L\'adversaire se rattrape' : 'Tu te rattrapes'} en ${pay.to}, mais ${me ? 'tu t\'en sors' : 'il s\'en sort'} bien mieux que dans la partie.`;
   }
   return out;
 }
@@ -208,6 +231,7 @@ export function standing(ev, my) {
 
 const TIPS = {
   wrongPiece: 'Quand plusieurs pièces peuvent prendre, compare : laquelle risques-tu de perdre ensuite ?',
+  ignored: 'Quand l\'adversaire attaque une de tes pièces, occupe-t\'en avant de lancer ton propre plan.',
   hanging: 'Avant de lâcher ta pièce, demande-toi : « peut-on me la prendre ? ». Regarde aussi celles que tu laisses derrière.',
   mate: 'À chaque coup adverse, vérifie d\'abord ton roi : est-il menacé, et a-t-il une case pour fuir ?',
   missedMate: 'Quand le roi adverse est coincé, cherche d\'abord les coups qui font échec.',

@@ -1,5 +1,5 @@
 // Échiquier : rendu, animations, glisser-déposer / toucher, promotion, flèches, badges
-import { burst, shake, still } from './fx.js?v=12';
+import { burst, shake, still } from './fx.js?v=13';
 const FILES = 'abcdefgh';
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const pieceCls = p => `pc piece ${NAMES[p.type]} ${p.color === 'w' ? 'white' : 'black'}`;
@@ -51,7 +51,7 @@ export class Board {
     if (!on) { this.v3?.dispose(); this.v3 = null; this.el.classList.remove('real'); this.el.closest('.frame')?.classList.remove('real-frame'); return; }
     if (this.v3 && this.v3.skin !== this.v3.skinNow()) { this.v3.dispose(); this.v3 = null; }
     if (this.v3) { this.applyHighlights(); return; }
-    const { View3D } = await import('./view3d.js?v=12');
+    const { View3D } = await import('./view3d.js?v=13');
     if (!this.want3d || this.v3) return;
     this.el.classList.add('real'); this.el.closest('.frame')?.classList.add('real-frame');
     try { this.v3 = new View3D(this); } catch (e) { this.set3d(false); throw e; }

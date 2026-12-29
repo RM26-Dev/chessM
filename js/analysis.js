@@ -1,6 +1,6 @@
 // Analyse de partie : évaluations, classification des coups, précision
 import { Chess } from '../lib/chess.js';
-import { flagGifts } from './coach.js?v=12';
+import { flagGifts } from './coach.js?v=13';
 
 export const CLASSES = {
   brilliant:  { label: 'Brillant',          sym: '!!', color: '#1baca6' },

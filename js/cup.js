@@ -1,6 +1,6 @@
 // Tournois à élimination directe : quart, demi-finale, finale
-import { avatarHtml, castOf } from './avatar.js?v=12';
-import { ic } from './ui.js?v=12';
+import { avatarHtml, castOf } from './avatar.js?v=13';
+import { ic } from './ui.js?v=13';
 
 export const CUPS = {
   jardin: { name: 'Coupe du Jardin', sub: 'Pour débuter en douceur', tc: '10+0', col: ['#ffcf5a', '#4fae6a'], foes: [['Pousse', 400], ['Lili', 450], ['Gaston', 550], ['Noé', 650], ['Lucie', 700], ['Rosa', 800], ['Marc', 950]] },

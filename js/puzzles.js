@@ -1,12 +1,12 @@
 // Problèmes : du jour, entraînement classé, survie (3 vies), contre-la-montre (3 min)
 // Base : lichess puzzle database (CC0)
 import { Chess } from '../lib/chess.js';
-import { Board } from './board.js?v=12';
-import { update, shown, placed } from './rating.js?v=12';
-import { play } from './sound.js?v=12';
-import { confetti, shake } from './fx.js?v=12';
-import { ic } from './ui.js?v=12';
-import { whyNot, hintText } from './coach.js?v=12';
+import { Board } from './board.js?v=13';
+import { update, shown, placed } from './rating.js?v=13';
+import { play } from './sound.js?v=13';
+import { confetti, shake } from './fx.js?v=13';
+import { ic } from './ui.js?v=13';
+import { whyNot, hintText } from './coach.js?v=13';
 
 const THEMES = {
   mateIn1: 'Mat en 1', mateIn2: 'Mat en 2', mateIn3: 'Mat en 3', mateIn4: 'Mat en 4', mate: 'Mat',
