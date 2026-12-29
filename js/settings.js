@@ -1,7 +1,7 @@
 // Paramètres : rubriques et échiquier d'aperçu mis à jour en direct
-import { Board } from './board.js?v=13';
-import { WORLDS, worldPreview } from './worlds.js?v=13';
-import { ic } from './ui.js?v=13';
+import { Board } from './board.js?v=14';
+import { WORLDS, worldPreview } from './worlds.js?v=14';
+import { ic } from './ui.js?v=14';
 
 export const DEFAULTS = {
   accent: 'auto', tint: 'all', anim: true, speed: 'normal', pieces: 'world',

@@ -1,6 +1,6 @@
 // Vue réelle : plateau en bois et pièces tournées, vus depuis la chaise du joueur
 import * as T from '../lib/three.module.min.js';
-import { look } from './board.js?v=13';
+import { look } from './board.js?v=14';
 
 const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 const FILES = 'abcdefgh';

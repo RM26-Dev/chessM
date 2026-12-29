@@ -1,6 +1,6 @@
 // Profil : titres, déblocages, carte de joueur et éditeur de personnage
-import { PARTS, partList, BASE, cleanLook, drawChar, avatarHtml, FRAMES, BANNERS } from './avatar.js?v=13';
-import { ic } from './ui.js?v=13';
+import { PARTS, partList, BASE, cleanLook, drawChar, avatarHtml, FRAMES, BANNERS } from './avatar.js?v=14';
+import { ic } from './ui.js?v=14';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = d => d.stats || {};

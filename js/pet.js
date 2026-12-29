@@ -1,5 +1,5 @@
 // Mascotte et réactions : uniquement ce qui se voit sur l'échiquier, jamais l'avis du moteur
-import { drawChar } from './avatar.js?v=13';
+import { drawChar } from './avatar.js?v=14';
 const pick = l => l[Math.floor(Math.random() * l.length)];
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const SAY = {

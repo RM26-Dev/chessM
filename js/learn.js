@@ -1,11 +1,11 @@
 // Apprendre : école des pièces (mini-défis) et carnet d'erreurs (tes propres positions à rejouer)
 import { Chess } from '../lib/chess.js';
-import { Board } from './board.js?v=13';
-import { evalPosition, classifyMove } from './analysis.js?v=13';
-import { explain, sayMove, whyNot, reason } from './coach.js?v=13';
-import { play } from './sound.js?v=13';
-import { confetti } from './fx.js?v=13';
-import { ic, pieceImg } from './ui.js?v=13';
+import { Board } from './board.js?v=14';
+import { evalPosition, classifyMove } from './analysis.js?v=14';
+import { explain, sayMove, whyNot, reason } from './coach.js?v=14';
+import { play } from './sound.js?v=14';
+import { confetti } from './fx.js?v=14';
+import { ic, pieceImg } from './ui.js?v=14';
 
 // ---------- École ----------
 // foes : pièces noires immobiles à prendre ; danger : interdiction de finir sur une case qu'elles attaquent

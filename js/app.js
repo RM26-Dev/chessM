@@ -1,25 +1,25 @@
 import { Chess } from '../lib/chess.js';
-import { Board, look } from './board.js?v=13';
-import { Engine, botMove } from './engine.js?v=13';
-import { analyseGame, evalPosition, classifyMove, CLASSES, evalText } from './analysis.js?v=13';
-import { play, setVolume, sound, unlockAudio } from './sound.js?v=13';
-import { Online } from './online.js?v=13';
-import { cleanSave } from './clean.js?v=13';
-import { CATS, catOf, newRating, update as glicko, shown, placed, PLACEMENT } from './rating.js?v=13';
-import { confetti, shake, scene, dropScene, still } from './fx.js?v=13';
-import { createPuzzles, currentStreak } from './puzzles.js?v=13';
-import { detect, speak, callouts } from './callout.js?v=13';
-import { ic, pieceImg } from './ui.js?v=13';
-import { preMoves, ahead } from './premove.js?v=13';
-import { applyTint, pieceInk } from './tint.js?v=13';
-import { drawChar, avatarHtml, castOf } from './avatar.js?v=13';
-import { createProfile, initProfile, cleanCard, cardHtml, newTitles, prizes, TITLES } from './profile.js?v=13';
-import { createCup, trophy, CUPS, ROUNDS } from './cup.js?v=13';
-import { createPet, eventOf, EMOTES } from './pet.js?v=13';
-import { createSettings, DEFAULTS } from './settings.js?v=13';
-import { WORLDS, applyWorld, worldPreview } from './worlds.js?v=13';
-import { createLearn, noteErrors } from './learn.js?v=13';
-import { LEVELS, levelOf, explain, sayMove, standing, summary, exposed, warning, hintText, whyNot } from './coach.js?v=13';
+import { Board, look } from './board.js?v=14';
+import { Engine, botMove } from './engine.js?v=14';
+import { analyseGame, evalPosition, classifyMove, CLASSES, evalText } from './analysis.js?v=14';
+import { play, setVolume, sound, unlockAudio } from './sound.js?v=14';
+import { Online } from './online.js?v=14';
+import { cleanSave } from './clean.js?v=14';
+import { CATS, catOf, newRating, update as glicko, shown, placed, PLACEMENT } from './rating.js?v=14';
+import { confetti, shake, scene, dropScene, still } from './fx.js?v=14';
+import { createPuzzles, currentStreak } from './puzzles.js?v=14';
+import { detect, speak, callouts } from './callout.js?v=14';
+import { ic, pieceImg } from './ui.js?v=14';
+import { preMoves, ahead } from './premove.js?v=14';
+import { applyTint, pieceInk } from './tint.js?v=14';
+import { drawChar, avatarHtml, castOf } from './avatar.js?v=14';
+import { createProfile, initProfile, cleanCard, cardHtml, newTitles, prizes, TITLES } from './profile.js?v=14';
+import { createCup, trophy, CUPS, ROUNDS } from './cup.js?v=14';
+import { createPet, eventOf, EMOTES } from './pet.js?v=14';
+import { createSettings, DEFAULTS } from './settings.js?v=14';
+import { WORLDS, applyWorld, worldPreview } from './worlds.js?v=14';
+import { createLearn, noteErrors } from './learn.js?v=14';
+import { LEVELS, levelOf, explain, sayMove, standing, summary, exposed, warning, hintText, whyNot } from './coach.js?v=14';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -903,7 +903,7 @@ async function makePostcard() {
   const m = h[top], x = coachAt(top + 1), who = m.color === G.myColor;
   toast('Création de la carte…');
   try {
-    const { sharePostcard } = await import('./postcard.js?v=13');
+    const { sharePostcard } = await import('./postcard.js?v=14');
     const r = await sharePostcard({ fen: m.after, flip: board.orientation === 'b', from: m.from, to: m.to, title: won ? 'Victoire' : G.result === 'draw' ? 'Partie nulle' : 'Belle bataille',
       text: `Coup ${Math.floor(top / 2) + 1} : ${who ? x.what.replace(/^Ton /, 'mon ').replace(/^Ta /, 'ma ').replace(/^Tu mets ton/, 'je mets mon') : x.what[0].toLowerCase() + x.what.slice(1)}${m.san.endsWith('#') ? ', échec et mat' : ''}.`, foot: `${store.d.name} contre ${G.opp.name}, ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` });
     if (r === 'saved') toast('Carte postale enregistrée dans tes téléchargements.');

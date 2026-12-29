@@ -1,5 +1,5 @@
 // Univers visuels : identité, vocabulaire et jeux de pièces dessinés pour ChessM
-import { drawSet } from './sets.js?v=13';
+import { drawSet } from './sets.js?v=14';
 export const WORLDS = {
   fete: { label: 'Grand Plateau', desc: 'Jeu de société en famille', moment: 'Moment', tone: 'vif', bar: '#5b2bb8', squares: ['#fff0d2', '#f0925a'] },
   neon: { label: 'Néon', desc: 'Ville du futur, lumières vives', moment: 'Moment', tone: 'sombre', bar: '#0d0a24', squares: ['#5a55a8', '#2a2560'] },

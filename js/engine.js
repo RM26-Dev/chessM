@@ -66,29 +66,38 @@ export class Engine {
   }
 }
 
-// Force des bots : [elo, profondeur, dispersion en centipions, part de coups au hasard]
+// Force des bots : [elo, profondeur, dispersion et perte maximale en centipions, tolérance aux pièces données]
 // Mesurée en parties contre Maia 1100, 1500 et 1900, sur l'échelle Lichess en cadence rapide
-const FORCE = [[210, 1, 400, .5], [470, 1, 300, .3], [820, 2, 200, .15], [1250, 2, 110, .09], [1420, 3, 80, .06], [1600, 4, 60, .04], [1780, 5, 45, .025], [1950, 6, 35, .012], [2280, 8, 25, .004], [2790, 10, 15, 0]];
+const FORCE = [[400, 1, 600, 1800, .8], [790, 1, 220, 700, .25], [1000, 1, 140, 450, .12], [1240, 2, 130, 400, .08], [1410, 2, 80, 300, .05], [1535, 3, 70, 250, .03], [1730, 4, 55, 200, .02], [1950, 5, 42, 160, 0], [2270, 6, 32, 130, 0], [2680, 8, 22, 90, 0]];
 export function force(elo) {
   const i = Math.max(1, FORCE.findIndex(f => f[0] >= elo)), a = FORCE[i - 1], b = FORCE[i], t = Math.max(0, Math.min(1, (elo - a[0]) / (b[0] - a[0])));
-  const [d, T, r] = [1, 2, 3].map(k => a[k] + (b[k] - a[k]) * t);
-  return { d, T, r };
+  const [d, T, max, gift] = [1, 2, 3, 4].map(k => a[k] + (b[k] - a[k]) * t);
+  return { d, T, max, gift };
 }
 
-// Coup d'un bot : un des cinq meilleurs coups, choisi d'autant plus près du premier que le niveau est haut
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+// Pièce posée là où elle se fait prendre pour rien : un humain le voit presque toujours
+function isGift(fen, uci) {
+  const c = new Chess(fen); let m; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return false; }
+  const v = VAL[m.promotion || m.piece] - (m.captured ? VAL[m.captured] : 0), foe = c.attackers(m.to, c.turn());
+  if (v < 2 || m.piece === 'k' || !foe.length) return false;
+  const held = c.attackers(m.to, m.color).length > 0, low = Math.min(...foe.map(q => VAL[c.get(q).type]));
+  return held ? low < VAL[m.promotion || m.piece] - 1 : true;
+}
+
+// Coup d'un bot : jamais au hasard. Il hésite entre des coups jouables, et se trompe surtout en ratant une menace
 export async function botMove(engine, fen, bot, timeLeft) {
   const cap = timeLeft != null ? Math.max(60, timeLeft / 25) : Infinity;
   if (bot.elo >= 3000) return (await engine.search(fen, { movetime: Math.round(Math.min(1500, cap)), options: { UCI_LimitStrength: false } })).bestmove;
-  const { d, T, r: slip } = bot.force || force(bot.elo), legal = new Chess(fen).moves({ verbose: true });
-  if (!legal.length) return null;
-  if (Math.random() < slip) return legal[Math.floor(Math.random() * legal.length)].lan;
+  const { d, T, max, gift } = bot.force || force(bot.elo);
   // Une profondeur de 4,3 : quatre demi-coups, et cinq trois fois sur dix
   const depth = Math.floor(d) + (Math.random() < d % 1 ? 1 : 0);
-  const r = await engine.search(fen, { depth, movetime: Math.round(Math.min(1500, cap)), multipv: 5, fresh: true, options: { UCI_LimitStrength: false } });
-  if (!r.lines.length) return r.bestmove || legal[0].lan;
+  const r = await engine.search(fen, { depth, movetime: Math.round(Math.min(1500, cap)), multipv: d < 5 ? 14 : 6, fresh: true, options: { UCI_LimitStrength: false } });
+  if (!r.lines.length) return r.bestmove;
   const sc = l => l.mate != null ? (l.mate > 0 ? 10000 - l.mate : -10000 - l.mate) : l.cp;
-  const best = sc(r.lines[0]), ws = r.lines.map(l => Math.exp(-(best - sc(l)) / T));
+  const best = sc(r.lines[0]); if (r.lines[0].mate === 1) return r.lines[0].pv[0];
+  const pool = r.lines.filter(l => best - sc(l) <= max), ws = pool.map((l, i) => Math.exp(-(best - sc(l)) / T) * (i && isGift(fen, l.pv[0]) ? gift : 1));
   let x = Math.random() * ws.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return r.lines[i].pv[0]; }
-  return r.lines[0].pv[0];
+  for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) return pool[i].pv[0]; }
+  return pool[0].pv[0];
 }
